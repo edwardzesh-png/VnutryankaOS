@@ -1,0 +1,311 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidProfile(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+             data.activeThemeId is string && data.activeThemeId.size() >= 1 && data.activeThemeId.size() <= 64 &&
+             data.darkMode is bool &&
+             data.accentHex is string && data.accentHex.size() >= 4 && data.accentHex.size() <= 10 &&
+             data.iconShape is string && data.iconShape.size() >= 1 && data.iconShape.size() <= 24 &&
+             data.fontStyle is string && data.fontStyle.size() >= 1 && data.fontStyle.size() <= 40 &&
+             data.gridIndex is int && data.gridIndex >= 0 && data.gridIndex <= 4 &&
+             data.transitionStyle is string && data.transitionStyle.size() >= 1 && data.transitionStyle.size() <= 32 &&
+             data.minimalMode is bool &&
+             data.gpuSaverMode is bool &&
+             data.lockScreenIndex is int && data.lockScreenIndex >= 0 && data.lockScreenIndex <= 4 &&
+             data.wallpaperStyle is string && data.wallpaperStyle.size() >= 1 && data.wallpaperStyle.size() <= 40 &&
+             data.gestures is map && data.gestures.size() <= 12;
+    }
+
+    function isValidFolder(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 40 &&
+             data.colorHex is string && data.colorHex.size() >= 4 && data.colorHex.size() <= 10 &&
+             data.packageNames is list && data.packageNames.size() <= 30 &&
+             (data.packageNames.size() == 0 || data.packageNames[0] is string) &&
+             data.pageIndex is int && data.pageIndex >= 0 && data.pageIndex <= 10;
+    }
+
+    function isValidCustomTheme(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 50 &&
+             data.darkMode is bool &&
+             data.backgroundHex is string && data.backgroundHex.size() >= 4 && data.backgroundHex.size() <= 10 &&
+             data.surfaceHex is string && data.surfaceHex.size() >= 4 && data.surfaceHex.size() <= 10 &&
+             data.inkHex is string && data.inkHex.size() >= 4 && data.inkHex.size() <= 10 &&
+             data.accentHex is string && data.accentHex.size() >= 4 && data.accentHex.size() <= 10 &&
+             data.iconShape is string && data.iconShape.size() >= 1 && data.iconShape.size() <= 24 &&
+             data.fontKey is string && data.fontKey.size() >= 1 && data.fontKey.size() <= 40 &&
+             data.wallpaperPattern is string && data.wallpaperPattern.size() >= 1 && data.wallpaperPattern.size() <= 40 &&
+             data.stickerLabels is list && data.stickerLabels.size() <= 20 &&
+             (data.stickerLabels.size() == 0 || data.stickerLabels[0] is string) &&
+             data.crossPlatformTarget is string && data.crossPlatformTarget.size() >= 1 && data.crossPlatformTarget.size() <= 32;
+    }
+
+    function isValidWidget(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 50 &&
+             data.widgetType is string && data.widgetType.size() >= 1 && data.widgetType.size() <= 32 &&
+             data.developerName is string && data.developerName.size() >= 1 && data.developerName.size() <= 50 &&
+             data.accentHex is string && data.accentHex.size() >= 4 && data.accentHex.size() <= 10 &&
+             data.bodyText is string && data.bodyText.size() <= 500 &&
+             data.spanCols is int && data.spanCols >= 1 && data.spanCols <= 5 &&
+             data.spanRows is int && data.spanRows >= 1 && data.spanRows <= 4;
+    }
+
+    function isValidExtension(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 60 &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 32 &&
+             data.version is string && data.version.size() >= 1 && data.version.size() <= 16 &&
+             data.author is string && data.author.size() >= 1 && data.author.size() <= 50 &&
+             data.enabled is bool &&
+             data.configValues is map && data.configValues.size() <= 20;
+    }
+
+    function isValidBackup(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.label is string && data.label.size() >= 1 && data.label.size() <= 60 &&
+             data.deviceName is string && data.deviceName.size() >= 1 && data.deviceName.size() <= 60 &&
+             data.activeThemeId is string && data.activeThemeId.size() >= 1 && data.activeThemeId.size() <= 64 &&
+             data.gridIndex is int && data.gridIndex >= 0 && data.gridIndex <= 4 &&
+             data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 300 &&
+             data.snapshotData is map && data.snapshotData.size() <= 30;
+    }
+
+    function isValidAppCategoryEntry(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.packageName is string && data.packageName.size() >= 1 && data.packageName.size() <= 200 &&
+             data.appLabel is string && data.appLabel.size() >= 1 && data.appLabel.size() <= 100 &&
+             data.category in ['SOCIAL', 'GAMES', 'PRODUCTIVITY', 'MEDIA', 'UTILITIES'] &&
+             data.source is string && data.source.size() >= 1 && data.source.size() <= 40 &&
+             data.manualOverride is bool;
+    }
+
+    function isValidChatRoom(data) {
+      return data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 60 &&
+             data.inviteCode is string && data.inviteCode.size() >= 4 && data.inviteCode.size() <= 24 &&
+             data.inviteCode.matches('^[a-zA-Z0-9_\\-]+$') &&
+             data.sharedThemeName is string && data.sharedThemeName.size() <= 60 &&
+             data.memberUids is list && data.memberUids.size() >= 1 && data.memberUids.size() <= 25 &&
+             data.memberUids[0] is string;
+    }
+
+    function isValidChatMessage(data, roomId) {
+      return data.roomId is string && data.roomId == roomId &&
+             data.senderId is string && data.senderId == request.auth.uid &&
+             data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 60 &&
+             data.text is string && data.text.size() >= 1 && data.text.size() <= 1000 &&
+             data.sharedPresetName is string && data.sharedPresetName.size() <= 60 &&
+             data.sharedAccentHex is string && data.sharedAccentHex.size() <= 10 &&
+             data.memberUids is list && data.memberUids.size() >= 1 && data.memberUids.size() <= 25 &&
+             request.auth.uid in data.memberUids;
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidId(userId) &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'activeThemeId', 'darkMode', 'accentHex', 'iconShape', 'fontStyle', 'gridIndex', 'transitionStyle', 'minimalMode', 'gpuSaverMode', 'lockScreenIndex', 'wallpaperStyle', 'gestures', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'activeThemeId', 'darkMode', 'accentHex', 'iconShape', 'fontStyle', 'gridIndex', 'transitionStyle', 'minimalMode', 'gpuSaverMode', 'lockScreenIndex', 'wallpaperStyle', 'gestures', 'createdAt', 'updatedAt']) &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       isValidProfile(incoming(), userId);
+      allow update: if isOwner(userId) && isValidId(userId) &&
+                       isValidProfile(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'activeThemeId', 'darkMode', 'accentHex', 'iconShape', 'fontStyle', 'gridIndex', 'transitionStyle', 'minimalMode', 'gpuSaverMode', 'lockScreenIndex', 'wallpaperStyle', 'gestures', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /folders/{folderId} {
+        allow get: if isOwner(userId) && isValidId(folderId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(folderId) &&
+                         incoming().keys().hasAll(['userId', 'name', 'colorHex', 'packageNames', 'pageIndex', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'name', 'colorHex', 'packageNames', 'pageIndex', 'createdAt', 'updatedAt']) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         isValidFolder(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(folderId) &&
+                         isValidFolder(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['name', 'colorHex', 'packageNames', 'pageIndex', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(folderId);
+      }
+
+      match /customThemes/{themeId} {
+        allow get: if isOwner(userId) && isValidId(themeId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(themeId) &&
+                         incoming().keys().hasAll(['userId', 'name', 'darkMode', 'backgroundHex', 'surfaceHex', 'inkHex', 'accentHex', 'iconShape', 'fontKey', 'wallpaperPattern', 'stickerLabels', 'crossPlatformTarget', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'name', 'darkMode', 'backgroundHex', 'surfaceHex', 'inkHex', 'accentHex', 'iconShape', 'fontKey', 'wallpaperPattern', 'stickerLabels', 'crossPlatformTarget', 'createdAt', 'updatedAt']) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         isValidCustomTheme(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(themeId) &&
+                         isValidCustomTheme(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['name', 'darkMode', 'backgroundHex', 'surfaceHex', 'inkHex', 'accentHex', 'iconShape', 'fontKey', 'wallpaperPattern', 'stickerLabels', 'crossPlatformTarget', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(themeId);
+      }
+
+      match /widgets/{widgetId} {
+        allow get: if isOwner(userId) && isValidId(widgetId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(widgetId) &&
+                         incoming().keys().hasAll(['userId', 'title', 'widgetType', 'developerName', 'accentHex', 'bodyText', 'spanCols', 'spanRows', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'title', 'widgetType', 'developerName', 'accentHex', 'bodyText', 'spanCols', 'spanRows', 'createdAt', 'updatedAt']) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         isValidWidget(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(widgetId) &&
+                         isValidWidget(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'widgetType', 'developerName', 'accentHex', 'bodyText', 'spanCols', 'spanRows', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(widgetId);
+      }
+
+      match /extensions/{extensionId} {
+        allow get: if isOwner(userId) && isValidId(extensionId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(extensionId) &&
+                         incoming().keys().hasAll(['userId', 'name', 'category', 'version', 'author', 'enabled', 'configValues', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'name', 'category', 'version', 'author', 'enabled', 'configValues', 'createdAt', 'updatedAt']) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         isValidExtension(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(extensionId) &&
+                         isValidExtension(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['name', 'category', 'version', 'author', 'enabled', 'configValues', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(extensionId);
+      }
+
+      match /backups/{backupId} {
+        allow get: if isOwner(userId) && isValidId(backupId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(backupId) &&
+                         incoming().keys().hasAll(['userId', 'label', 'deviceName', 'activeThemeId', 'gridIndex', 'summary', 'snapshotData', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'label', 'deviceName', 'activeThemeId', 'gridIndex', 'summary', 'snapshotData', 'createdAt', 'updatedAt']) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         isValidBackup(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(backupId) &&
+                         isValidBackup(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['label', 'deviceName', 'activeThemeId', 'gridIndex', 'summary', 'snapshotData', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(backupId);
+      }
+
+      match /appCategories/{entryId} {
+        allow get: if isOwner(userId) && isValidId(entryId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidId(entryId) &&
+                         incoming().keys().hasAll(['userId', 'packageName', 'appLabel', 'category', 'source', 'manualOverride', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'packageName', 'appLabel', 'category', 'source', 'manualOverride', 'createdAt', 'updatedAt']) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         isValidAppCategoryEntry(incoming(), userId);
+        allow update: if isOwner(userId) && isValidId(entryId) &&
+                         isValidAppCategoryEntry(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().packageName == existing().packageName &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['appLabel', 'category', 'source', 'manualOverride', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(entryId);
+      }
+    }
+
+    match /chatRooms/{roomId} {
+      allow get: if isSignedIn() && isValidId(roomId) && request.auth.uid in resource.data.memberUids;
+      allow list: if isSignedIn() && request.auth.uid in resource.data.memberUids;
+      allow create: if isSignedIn() && isValidId(roomId) &&
+                       incoming().ownerId == request.auth.uid &&
+                       incoming().inviteCode == roomId &&
+                       request.auth.uid in incoming().memberUids &&
+                       incoming().keys().hasAll(['ownerId', 'title', 'inviteCode', 'sharedThemeName', 'memberUids', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['ownerId', 'title', 'inviteCode', 'sharedThemeName', 'memberUids', 'createdAt', 'updatedAt']) &&
+                       isValidTimestamp(incoming().createdAt) &&
+                       isValidTimestamp(incoming().updatedAt) &&
+                       isValidChatRoom(incoming());
+      allow update: if isSignedIn() && isValidId(roomId) &&
+                       isValidChatRoom(incoming()) &&
+                       incoming().ownerId == existing().ownerId &&
+                       incoming().inviteCode == existing().inviteCode &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidTimestamp(incoming().updatedAt) && (
+                         // Action 1: Owner updates room title or shared theme
+                         (request.auth.uid == existing().ownerId &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'sharedThemeName', 'updatedAt'])) ||
+                         // Action 2: Invited user joins via invite code (roomId)
+                         (!(request.auth.uid in existing().memberUids) &&
+                          request.auth.uid in incoming().memberUids &&
+                          incoming().memberUids.hasAll(existing().memberUids) &&
+                          incoming().memberUids.size() == existing().memberUids.size() + 1 &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['memberUids', 'updatedAt'])) ||
+                         // Action 3: Member shares a theme preset into room header
+                         (request.auth.uid in existing().memberUids &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['sharedThemeName', 'updatedAt']))
+                       );
+      allow delete: if isSignedIn() && isValidId(roomId) && request.auth.uid == existing().ownerId;
+
+      match /messages/{messageId} {
+        allow get: if isSignedIn() && isValidId(messageId) && request.auth.uid in resource.data.memberUids;
+        allow list: if isSignedIn() && request.auth.uid in resource.data.memberUids;
+        allow create: if isSignedIn() && isValidId(messageId) &&
+                         incoming().keys().hasAll(['roomId', 'senderId', 'senderName', 'text', 'sharedPresetName', 'sharedAccentHex', 'memberUids', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['roomId', 'senderId', 'senderName', 'text', 'sharedPresetName', 'sharedAccentHex', 'memberUids', 'createdAt', 'updatedAt']) &&
+                         isValidTimestamp(incoming().createdAt) &&
+                         isValidTimestamp(incoming().updatedAt) &&
+                         isValidChatMessage(incoming(), roomId) &&
+                         exists(/databases/$(database)/documents/chatRooms/$(roomId)) &&
+                         request.auth.uid in get(/databases/$(database)/documents/chatRooms/$(roomId)).data.memberUids;
+        allow update: if false;
+        allow delete: if isSignedIn() && isValidId(messageId) && request.auth.uid == existing().senderId;
+      }
+    }
+  }
+}

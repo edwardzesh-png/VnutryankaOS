@@ -1,0 +1,17 @@
+<resources>
+    <string name="app_name">V.nutryanka.oS</string>
+    <string name="workshop_tagline">ВНУТРЯНКА • ART WORKSHOP • EST. 2026</string>
+    <string name="auth_subtitle">Монохромный лаунчер, студия тем, слоевой фоторедактор и облачная синхронизация</string>
+    <string name="sign_in_google">Войти через Google</string>
+    <string name="action_hub">Хаб студии</string>
+    <string name="action_drawer">Все приложения</string>
+    <string name="action_voice">Голос</string>
+    <string name="action_quick_settings">Быстрая панель</string>
+    <string name="label_minimal_mode">Минимализм</string>
+    <string name="label_gpu_saver">Энергосбережение GPU</string>
+    <string name="label_export_high_res">Экспорт в высоком разрешении</string>
+    <string name="label_invite_chat">Чат по ссылке-приглашению</string>
+    <string name="accessibility_service_label">Навигация V.nutryanka.oS</string>
+    <string name="accessibility_service_description">Позволяет лаунчеру выполнять системные действия «Домой», «Назад», «Недавние» и открывать шторку уведомлений по жестам без чтения содержимого экранов.</string>
+    <string name="notification_listener_label">События звонков и сообщений V.nutryanka.oS</string>
+</resources>

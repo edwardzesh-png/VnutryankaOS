@@ -1,0 +1,6 @@
+{
+  "name": "V.nutryanka.oS",
+  "description": "Android-лаунчер в стиле арт-мастерской @vnutryanka с 30 темами, редактором тем, иконок и живых обоев, слоевым фоторедактором, виджетами, жестами, голосовым управлением и облачным чатом.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

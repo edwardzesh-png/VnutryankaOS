@@ -1,0 +1,203 @@
+{
+  "entities": {
+    "LauncherProfile": {
+      "title": "LauncherProfile",
+      "description": "User launcher configuration, theme selection, grid, gestures, and power/minimal modes.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "displayName": { "type": "string", "description": "Display name shown in profile and chat." },
+        "activeThemeId": { "type": "string", "description": "Active theme ID from 30 built-in or custom themes." },
+        "darkMode": { "type": "boolean", "description": "Dark mode enabled flag." },
+        "accentHex": { "type": "string", "description": "Custom hex accent color." },
+        "iconShape": { "type": "string", "description": "Icon mask shape identifier." },
+        "fontStyle": { "type": "string", "description": "Selected bundled typography family key." },
+        "gridIndex": { "type": "integer", "description": "Active icon grid layout index (0..4)." },
+        "transitionStyle": { "type": "string", "description": "Desktop pager transition style." },
+        "minimalMode": { "type": "boolean", "description": "Hide system chrome for maximal minimalism." },
+        "gpuSaverMode": { "type": "boolean", "description": "Reduce GPU load by disabling shaders/animations." },
+        "lockScreenIndex": { "type": "integer", "description": "Active lock screen style index (0..4)." },
+        "wallpaperStyle": { "type": "string", "description": "Active live or static wallpaper preset." },
+        "gestures": { "type": "object", "description": "Map of gesture keys to target action strings." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": ["userId", "displayName", "activeThemeId", "darkMode", "accentHex", "iconShape", "fontStyle", "gridIndex", "transitionStyle", "minimalMode", "gpuSaverMode", "lockScreenIndex", "wallpaperStyle", "gestures", "createdAt", "updatedAt"]
+    },
+    "LauncherFolder": {
+      "title": "LauncherFolder",
+      "description": "App folder on the launcher desktop.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "colorHex": { "type": "string" },
+        "packageNames": { "type": "array" },
+        "pageIndex": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "colorHex", "packageNames", "pageIndex", "createdAt", "updatedAt"]
+    },
+    "CustomTheme": {
+      "title": "CustomTheme",
+      "description": "User-created custom theme with palette, stickers, and animated wallpaper settings.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "darkMode": { "type": "boolean" },
+        "backgroundHex": { "type": "string" },
+        "surfaceHex": { "type": "string" },
+        "inkHex": { "type": "string" },
+        "accentHex": { "type": "string" },
+        "iconShape": { "type": "string" },
+        "fontKey": { "type": "string" },
+        "wallpaperPattern": { "type": "string" },
+        "stickerLabels": { "type": "array" },
+        "crossPlatformTarget": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "darkMode", "backgroundHex", "surfaceHex", "inkHex", "accentHex", "iconShape", "fontKey", "wallpaperPattern", "stickerLabels", "crossPlatformTarget", "createdAt", "updatedAt"]
+    },
+    "CustomWidget": {
+      "title": "CustomWidget",
+      "description": "Third-party or user-defined declarative launcher widget.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "widgetType": { "type": "string" },
+        "developerName": { "type": "string" },
+        "accentHex": { "type": "string" },
+        "bodyText": { "type": "string" },
+        "spanCols": { "type": "integer" },
+        "spanRows": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "widgetType", "developerName", "accentHex", "bodyText", "spanCols", "spanRows", "createdAt", "updatedAt"]
+    },
+    "LauncherExtension": {
+      "title": "LauncherExtension",
+      "description": "Declarative extension/plugin configuration installed in the launcher.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "category": { "type": "string" },
+        "version": { "type": "string" },
+        "author": { "type": "string" },
+        "enabled": { "type": "boolean" },
+        "configValues": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "category", "version", "author", "enabled", "configValues", "createdAt", "updatedAt"]
+    },
+    "CloudBackup": {
+      "title": "CloudBackup",
+      "description": "Full interface backup snapshot synced across user devices.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "label": { "type": "string" },
+        "deviceName": { "type": "string" },
+        "activeThemeId": { "type": "string" },
+        "gridIndex": { "type": "integer" },
+        "summary": { "type": "string" },
+        "snapshotData": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "label", "deviceName", "activeThemeId", "gridIndex", "summary", "snapshotData", "createdAt", "updatedAt"]
+    },
+    "ChatRoom": {
+      "title": "ChatRoom",
+      "description": "Collaborative studio chat room joined via invite link/code.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string" },
+        "title": { "type": "string" },
+        "inviteCode": { "type": "string" },
+        "sharedThemeName": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "inviteCode", "sharedThemeName", "memberUids", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Real-time message inside a collaborative chat room.",
+      "type": "object",
+      "properties": {
+        "roomId": { "type": "string" },
+        "senderId": { "type": "string" },
+        "senderName": { "type": "string" },
+        "text": { "type": "string" },
+        "sharedPresetName": { "type": "string" },
+        "sharedAccentHex": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["roomId", "senderId", "senderName", "text", "sharedPresetName", "sharedAccentHex", "memberUids", "createdAt", "updatedAt"]
+    },
+    "AppCategoryEntry": {
+      "title": "AppCategoryEntry",
+      "description": "Automatic or user-overridden app category assignment synced for folder grouping.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the owner." },
+        "packageName": { "type": "string", "description": "Android application package name." },
+        "appLabel": { "type": "string", "description": "Display label of the installed application." },
+        "category": { "type": "string", "description": "Category bucket: SOCIAL, GAMES, PRODUCTIVITY, MEDIA, or UTILITIES." },
+        "source": { "type": "string", "description": "Classification source: android_meta, heuristic, or manual." },
+        "manualOverride": { "type": "boolean", "description": "Whether the user manually locked this category." },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "packageName", "appLabel", "category", "source", "manualOverride", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/LauncherProfile" },
+      "description": "Owner-isolated launcher configuration and sync state."
+    },
+    "/users/{userId}/folders/{folderId}": {
+      "schema": { "$ref": "#/entities/LauncherFolder" },
+      "description": "Desktop app folders owned by the user."
+    },
+    "/users/{userId}/customThemes/{themeId}": {
+      "schema": { "$ref": "#/entities/CustomTheme" },
+      "description": "Custom themes, stickers, and live wallpaper recipes created by the user."
+    },
+    "/users/{userId}/widgets/{widgetId}": {
+      "schema": { "$ref": "#/entities/CustomWidget" },
+      "description": "Third-party and custom widgets configured on the user's desktop."
+    },
+    "/users/{userId}/extensions/{extensionId}": {
+      "schema": { "$ref": "#/entities/LauncherExtension" },
+      "description": "Installed launcher extensions and their configuration."
+    },
+    "/users/{userId}/backups/{backupId}": {
+      "schema": { "$ref": "#/entities/CloudBackup" },
+      "description": "Cloud backups of interface settings and editor state."
+    },
+    "/users/{userId}/appCategories/{entryId}": {
+      "schema": { "$ref": "#/entities/AppCategoryEntry" },
+      "description": "Owner-isolated automatic and manual app category classifications."
+    },
+    "/chatRooms/{roomId}": {
+      "schema": { "$ref": "#/entities/ChatRoom" },
+      "description": "Collaborative studio chat rooms identified by invite code."
+    },
+    "/chatRooms/{roomId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Messages and shared presets inside collaborative rooms."
+    }
+  }
+}
