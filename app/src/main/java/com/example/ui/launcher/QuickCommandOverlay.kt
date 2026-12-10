@@ -59,6 +59,9 @@ import com.example.data.model.InstalledApp
 import com.example.data.model.LauncherFolder
 import com.example.data.model.StudioDestination
 import com.example.data.model.SystemAppTab
+import com.example.ui.theme.LiquidGlassIconBadge
+import com.example.ui.theme.LiquidGlassSurface
+import com.example.ui.theme.LiquidGlassTier
 import com.example.ui.theme.LocalAtelierColors
 import com.example.util.QuickCommandEngine
 import com.example.util.QuickCommandIntent
@@ -110,13 +113,14 @@ fun QuickCommandOverlay(
     }
 
     Dialog(onDismissRequest = onDismiss) {
-        Surface(
-            shape = RoundedCornerShape(18.dp),
-            color = atelier.surface,
-            border = BorderStroke(1.2.dp, atelier.primary),
-            modifier = Modifier.fillMaxWidth().testTag("quick_command_dialog")
+        LiquidGlassSurface(
+            tier = LiquidGlassTier.FLOATING,
+            shape = RoundedCornerShape(24.dp),
+            highlighted = true,
+            modifier = Modifier.fillMaxWidth().testTag("quick_command_dialog"),
+            contentPadding = PaddingValues(16.dp)
         ) {
-            Column(modifier = Modifier.padding(16.dp)) {
+            Column {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -128,17 +132,17 @@ fun QuickCommandOverlay(
                         color = atelier.ink,
                         fontWeight = FontWeight.Bold
                     )
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         if (undoCount > 0) {
-                            Surface(
+                            LiquidGlassSurface(
+                                tier = LiquidGlassTier.CARD,
+                                shape = RoundedCornerShape(10.dp),
+                                highlighted = true,
                                 onClick = { onUndoCustomization(); onDismiss() },
-                                shape = RoundedCornerShape(8.dp),
-                                color = atelier.accent.copy(alpha = 0.16f),
-                                border = BorderStroke(1.dp, atelier.accent),
-                                modifier = Modifier.testTag("quick_command_undo")
+                                modifier = Modifier.heightIn(min = 48.dp).testTag("quick_command_undo"),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
@@ -147,9 +151,12 @@ fun QuickCommandOverlay(
                                 }
                             }
                         }
-                        IconButton(onClick = onDismiss, modifier = Modifier.size(34.dp)) {
-                            Icon(Icons.Default.Close, contentDescription = "Закрыть", tint = atelier.ink)
-                        }
+                        LiquidGlassIconBadge(
+                            icon = Icons.Default.Close,
+                            contentDescription = "Закрыть",
+                            onClick = onDismiss,
+                            size = 48.dp
+                        )
                     }
                 }
                 Text(
@@ -165,6 +172,7 @@ fun QuickCommandOverlay(
                     placeholder = { Text("Поиск или = 1280*0.15 ...") },
                     leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
                     singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.fillMaxWidth().testTag("quick_command_input")
                 )
                 Spacer(Modifier.height(10.dp))
@@ -207,19 +215,20 @@ fun QuickCommandOverlay(
                         item {
                             when (parsedIntent) {
                                 is QuickCommandIntent.MathResult -> {
-                                    Surface(
+                                    LiquidGlassSurface(
+                                        tier = LiquidGlassTier.ELEVATED,
+                                        shape = RoundedCornerShape(14.dp),
+                                        highlighted = true,
                                         onClick = {
                                             val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                                             cm.setPrimaryClip(ClipData.newPlainText("Calc", parsedIntent.formatted))
                                             onNotify("Результат ${parsedIntent.formatted} скопирован")
                                         },
-                                        shape = RoundedCornerShape(12.dp),
-                                        color = atelier.primary.copy(alpha = 0.14f),
-                                        border = BorderStroke(1.dp, atelier.primary),
-                                        modifier = Modifier.fillMaxWidth().testTag("quick_command_math_card")
+                                        modifier = Modifier.fillMaxWidth().testTag("quick_command_math_card"),
+                                        contentPadding = PaddingValues(12.dp)
                                     ) {
                                         Row(
-                                            modifier = Modifier.padding(12.dp),
+                                            modifier = Modifier.fillMaxWidth(),
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.SpaceBetween
                                         ) {
@@ -310,15 +319,14 @@ fun QuickCommandOverlay(
                         }
                         items(matchingFolders, key = { "qf_${it.id}" }) { folder ->
                             val isLocked = folder.id in lockedFolderIds
-                            Surface(
+                            LiquidGlassSurface(
+                                tier = LiquidGlassTier.CARD,
+                                shape = RoundedCornerShape(14.dp),
                                 onClick = { onDismiss(); onOpenFolder(folder) },
-                                shape = RoundedCornerShape(10.dp),
-                                color = atelier.background,
-                                border = BorderStroke(1.dp, atelier.hairline),
-                                modifier = Modifier.fillMaxWidth()
+                                modifier = Modifier.fillMaxWidth(),
+                                contentPadding = PaddingValues(10.dp)
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(10.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
@@ -335,14 +343,13 @@ fun QuickCommandOverlay(
                             Text("Виджеты мастерской", style = MaterialTheme.typography.labelMedium, color = atelier.ink.copy(alpha = 0.65f))
                         }
                         items(matchingWidgets, key = { "qw_${it.id}" }) { w ->
-                            Surface(
-                                shape = RoundedCornerShape(10.dp),
-                                color = atelier.background,
-                                border = BorderStroke(1.dp, atelier.hairline),
-                                modifier = Modifier.fillMaxWidth()
+                            LiquidGlassSurface(
+                                tier = LiquidGlassTier.CARD,
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier.fillMaxWidth(),
+                                contentPadding = PaddingValues(10.dp)
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(10.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
@@ -361,14 +368,14 @@ fun QuickCommandOverlay(
                             Text("Приложения", style = MaterialTheme.typography.labelMedium, color = atelier.ink.copy(alpha = 0.65f))
                         }
                         items(matchingApps, key = { "qa_${it.packageName}" }) { app ->
-                            Surface(
+                            LiquidGlassSurface(
+                                tier = LiquidGlassTier.CARD,
+                                shape = RoundedCornerShape(14.dp),
                                 onClick = { onDismiss(); onLaunchApp(app.packageName) },
-                                shape = RoundedCornerShape(10.dp),
-                                color = atelier.background,
-                                modifier = Modifier.fillMaxWidth()
+                                modifier = Modifier.fillMaxWidth(),
+                                contentPadding = PaddingValues(10.dp)
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(10.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
@@ -392,15 +399,15 @@ private fun CommandActionRow(
     onClick: () -> Unit
 ) {
     val atelier = LocalAtelierColors.current
-    Surface(
+    LiquidGlassSurface(
+        tier = LiquidGlassTier.ELEVATED,
+        shape = RoundedCornerShape(14.dp),
+        highlighted = true,
         onClick = onClick,
-        shape = RoundedCornerShape(12.dp),
-        color = atelier.accent.copy(alpha = 0.14f),
-        border = BorderStroke(1.dp, atelier.accent),
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(12.dp)
     ) {
         Row(
-            modifier = Modifier.padding(12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {

@@ -17,13 +17,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -76,6 +76,10 @@ import com.example.ui.launcher.EmbeddedSystemAppWidgetCard
 import com.example.ui.launcher.MetroOptionTileChip
 import com.example.ui.launcher.lumiaGradientBrush
 import com.example.ui.launcher.widgetTypeShortRu
+import com.example.ui.theme.LiquidGlassIconBadge
+import com.example.ui.theme.LiquidGlassPillButton
+import com.example.ui.theme.LiquidGlassSurface
+import com.example.ui.theme.LiquidGlassTier
 import com.example.ui.theme.LocalAtelierColors
 
 private data class WidgetTypeSpec(
@@ -104,14 +108,13 @@ fun WidgetsAndExtensionsScreen(
     var tab by remember { mutableIntStateOf(0) }
 
     Scaffold(
-        containerColor = atelier.background
+        containerColor = Color.Transparent,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0)
     ) { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .statusBarsPadding()
-                .navigationBarsPadding()
         ) {
             Row(
                 modifier = Modifier
@@ -119,17 +122,12 @@ fun WidgetsAndExtensionsScreen(
                     .padding(horizontal = 16.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Surface(
+                LiquidGlassIconBadge(
+                    icon = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = "Назад",
                     onClick = onBack,
-                    shape = RoundedCornerShape(2.dp),
-                    color = atelier.surface,
-                    border = BorderStroke(1.dp, atelier.ink),
-                    modifier = Modifier.size(42.dp).testTag("widgets_back_button")
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Назад", tint = atelier.ink)
-                    }
-                }
+                    modifier = Modifier.testTag("widgets_back_button")
+                )
                 Spacer(Modifier.width(12.dp))
                 Column {
                     Text("виджеты и модули", style = MaterialTheme.typography.headlineMedium, color = atelier.ink)
@@ -141,27 +139,40 @@ fun WidgetsAndExtensionsScreen(
                 }
             }
 
-            // Metro Pivot Tabs
-            Row(
+            // Liquid Glass Pill Pivot Tabs
+            LiquidGlassSurface(
+                tier = LiquidGlassTier.SUBTLE,
+                shape = CircleShape,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(20.dp)
+                contentPadding = PaddingValues(4.dp)
             ) {
-                listOf(
-                    0 to "виджеты",
-                    1 to "модули"
-                ).forEach { (idx, title) ->
-                    val active = tab == idx
-                    Column(modifier = Modifier.clickable { tab = idx }) {
-                        Text(
-                            text = title,
-                            style = MaterialTheme.typography.titleLarge,
-                            color = if (active) atelier.ink else atelier.ink.copy(alpha = 0.35f)
-                        )
-                        if (active) {
-                            Spacer(Modifier.height(2.dp))
-                            Box(Modifier.width(44.dp).height(3.dp).background(atelier.accent))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    listOf(
+                        0 to "Виджеты",
+                        1 to "Модули"
+                    ).forEach { (idx, title) ->
+                        val active = tab == idx
+                        LiquidGlassSurface(
+                            tier = if (active) LiquidGlassTier.ELEVATED else LiquidGlassTier.SUBTLE,
+                            shape = CircleShape,
+                            highlighted = active,
+                            onClick = { tab = idx },
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
+                        ) {
+                            Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                                Text(
+                                    text = title,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (active) atelier.ink else atelier.ink.copy(alpha = 0.62f)
+                                )
+                            }
                         }
                     }
                 }
@@ -287,19 +298,19 @@ private fun WidgetsBuilderTab(
                     3 -> 0.85f
                     else -> 0.68f
                 }
-                Surface(
-                    shape = RoundedCornerShape(2.dp),
-                    color = Color.Transparent,
-                    border = BorderStroke(1.2.dp, previewAccent),
+                LiquidGlassSurface(
+                    tier = LiquidGlassTier.ELEVATED,
+                    shape = RoundedCornerShape(18.dp),
+                    accentColor = previewAccent,
+                    highlighted = true,
                     modifier = Modifier
                         .fillMaxWidth(widthFraction)
-                        .height(112.dp)
-                        .clip(RoundedCornerShape(2.dp))
-                        .background(Brush.linearGradient(listOf(atelier.surface, atelier.background)))
-                        .testTag("live_widget_preview")
+                        .height(114.dp)
+                        .testTag("live_widget_preview"),
+                    contentPadding = PaddingValues(12.dp)
                 ) {
                     Column(
-                        modifier = Modifier.fillMaxSize().padding(12.dp),
+                        modifier = Modifier.fillMaxSize(),
                         verticalArrangement = Arrangement.SpaceBetween
                     ) {
                         Row(
@@ -341,13 +352,13 @@ private fun WidgetsBuilderTab(
 
         // BUILDER
         item {
-            Surface(
-                shape = RoundedCornerShape(2.dp),
-                color = atelier.surface,
-                border = BorderStroke(1.dp, atelier.hairline),
-                modifier = Modifier.fillMaxWidth()
+            LiquidGlassSurface(
+                tier = LiquidGlassTier.CARD,
+                shape = RoundedCornerShape(18.dp),
+                modifier = Modifier.fillMaxWidth(),
+                contentPadding = PaddingValues(14.dp)
             ) {
-                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("Конструктор плитки-виджета", style = MaterialTheme.typography.titleLarge, color = atelier.ink)
                     Text(
                         "Создайте свою живую карточку для рабочего стола или выберите готовый системный виджет Android ниже",
@@ -359,7 +370,7 @@ private fun WidgetsBuilderTab(
                         onValueChange = { title = it },
                         label = { Text("Заголовок виджета") },
                         singleLine = true,
-                        shape = RoundedCornerShape(2.dp),
+                        shape = RoundedCornerShape(14.dp),
                         modifier = Modifier.fillMaxWidth()
                     )
                     OutlinedTextField(
@@ -367,14 +378,14 @@ private fun WidgetsBuilderTab(
                         onValueChange = { devName = it },
                         label = { Text("Источник или автор (необязательно)") },
                         singleLine = true,
-                        shape = RoundedCornerShape(2.dp),
+                        shape = RoundedCornerShape(14.dp),
                         modifier = Modifier.fillMaxWidth()
                     )
                     OutlinedTextField(
                         value = bodyText,
                         onValueChange = { bodyText = it },
                         label = { Text("Текст внутри виджета") },
-                        shape = RoundedCornerShape(2.dp),
+                        shape = RoundedCornerShape(14.dp),
                         modifier = Modifier.fillMaxWidth()
                     )
 
@@ -425,26 +436,16 @@ private fun WidgetsBuilderTab(
                         }
                     }
 
-                    Surface(
+                    LiquidGlassPillButton(
+                        text = "Добавить виджет на рабочий стол",
+                        icon = Icons.Default.Add,
+                        primary = true,
+                        height = 50.dp,
                         onClick = { onAddWidget(title, selectedSpec.code, devName, accentHex, bodyText, spanCols, 1) },
-                        shape = RoundedCornerShape(2.dp),
-                        color = Color.Transparent,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(2.dp))
-                            .background(lumiaGradientBrush(atelier.accent))
                             .testTag("add_widget_button")
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(vertical = 12.dp),
-                            horizontalArrangement = Arrangement.Center,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(Icons.Default.Add, contentDescription = null, tint = Color.White)
-                            Spacer(Modifier.width(6.dp))
-                            Text("Добавить виджет на рабочий стол", color = Color.White, style = MaterialTheme.typography.titleSmall)
-                        }
-                    }
+                    )
                 }
             }
         }
@@ -463,17 +464,15 @@ private fun WidgetsBuilderTab(
             }
             items(widgetsState.data, key = { it.id }) { widget ->
                 val accent = parseHexColor(widget.accentHex, atelier.accent)
-                Surface(
-                    shape = RoundedCornerShape(2.dp),
-                    color = Color.Transparent,
-                    border = BorderStroke(1.2.dp, accent),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(2.dp))
-                        .background(Brush.linearGradient(listOf(atelier.surface, atelier.background)))
+                LiquidGlassSurface(
+                    tier = LiquidGlassTier.CARD,
+                    shape = RoundedCornerShape(16.dp),
+                    accentColor = accent,
+                    modifier = Modifier.fillMaxWidth(),
+                    contentPadding = PaddingValues(12.dp)
                 ) {
                     Row(
-                        modifier = Modifier.padding(12.dp),
+                        modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -486,7 +485,7 @@ private fun WidgetsBuilderTab(
                             Box(
                                 modifier = Modifier
                                     .size(width = 52.dp, height = 52.dp)
-                                    .clip(RoundedCornerShape(2.dp))
+                                    .clip(RoundedCornerShape(12.dp))
                                     .background(lumiaGradientBrush(accent))
                                     .padding(6.dp),
                                 contentAlignment = Alignment.Center
@@ -499,22 +498,27 @@ private fun WidgetsBuilderTab(
                                 Text("${widgetTypeShortRu(widget.widgetType)} · ${widget.developerName}", style = MaterialTheme.typography.labelSmall, color = accent)
                             }
                         }
-                        IconButton(onClick = { onDeleteWidget(widget.id) }) {
-                            Icon(Icons.Default.Delete, contentDescription = "Удалить", tint = atelier.secondaryAccent)
-                        }
+                        LiquidGlassIconBadge(
+                            icon = Icons.Default.Delete,
+                            contentDescription = "Удалить",
+                            onClick = { onDeleteWidget(widget.id) },
+                            size = 48.dp,
+                            accentColor = atelier.secondaryAccent
+                        )
                     }
                 }
             }
         }
 
         item {
-            Surface(
-                shape = RoundedCornerShape(8.dp),
-                color = atelier.surface,
-                border = BorderStroke(1.2.dp, atelier.primary),
-                modifier = Modifier.fillMaxWidth().testTag("appwidget_host_section")
+            LiquidGlassSurface(
+                tier = LiquidGlassTier.ELEVATED,
+                shape = RoundedCornerShape(18.dp),
+                highlighted = true,
+                modifier = Modifier.fillMaxWidth().testTag("appwidget_host_section"),
+                contentPadding = PaddingValues(14.dp)
             ) {
-                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
                         text = "Хост системных виджетов Android (AppWidgetHost)",
                         style = MaterialTheme.typography.titleMedium,
@@ -526,8 +530,11 @@ private fun WidgetsBuilderTab(
                         style = MaterialTheme.typography.labelSmall,
                         color = atelier.ink.copy(alpha = 0.72f)
                     )
-                    OutlinedButton(
-                        shape = RoundedCornerShape(8.dp),
+                    LiquidGlassPillButton(
+                        text = "Выбрать системный виджет Android",
+                        icon = Icons.Default.Add,
+                        primary = false,
+                        height = 48.dp,
                         onClick = {
                             val newId = LauncherAppWidgetManager.allocateWidgetId(context)
                             pendingAllocatedId = newId
@@ -539,11 +546,7 @@ private fun WidgetsBuilderTab(
                             }
                         },
                         modifier = Modifier.fillMaxWidth().testTag("pick_system_appwidget_btn")
-                    ) {
-                        Icon(Icons.Default.Add, contentDescription = null)
-                        Spacer(Modifier.width(6.dp))
-                        Text("Выбрать системный виджет Android")
-                    }
+                    )
                 }
             }
         }
@@ -552,7 +555,7 @@ private fun WidgetsBuilderTab(
             items(boundAppWidgetIds, key = { "bound_sys_$it" }) { appWidgetId ->
                 EmbeddedSystemAppWidgetCard(
                     appWidgetId = appWidgetId,
-                    cornerDp = 8,
+                    cornerDp = 16,
                     onRemove = {
                         LauncherAppWidgetManager.deleteWidgetId(context, appWidgetId)
                         onRemoveBoundAppWidget(appWidgetId)
@@ -572,19 +575,22 @@ private fun WidgetsBuilderTab(
             }
         }
         items(systemWidgets.take(12)) { sys ->
-            Surface(
-                shape = RoundedCornerShape(2.dp),
-                color = atelier.surface,
-                border = BorderStroke(1.dp, atelier.hairline),
-                modifier = Modifier.fillMaxWidth()
+            LiquidGlassSurface(
+                tier = LiquidGlassTier.CARD,
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier.fillMaxWidth(),
+                contentPadding = PaddingValues(12.dp)
             ) {
-                Row(modifier = Modifier.padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(sys.label, style = MaterialTheme.typography.titleMedium, color = atelier.ink)
                         Text("${sys.packageName} · ${sys.minWidthDp}×${sys.minHeightDp}dp", style = MaterialTheme.typography.labelSmall, color = atelier.ink.copy(alpha = 0.65f))
                     }
-                    OutlinedButton(
-                        shape = RoundedCornerShape(2.dp),
+                    Spacer(Modifier.width(8.dp))
+                    LiquidGlassPillButton(
+                        text = "На стол",
+                        primary = false,
+                        height = 48.dp,
                         onClick = {
                             val newId = LauncherAppWidgetManager.allocateWidgetId(context)
                             if (LauncherAppWidgetManager.bindProviderIfAllowed(context, newId, sys.providerInfo)) {
@@ -605,10 +611,9 @@ private fun WidgetsBuilderTab(
                                     onAddWidget(sys.label, "ANDROID_BRIDGE", sys.packageName, "#A6262E", "Системный виджет: ${sys.label}", 2, 1)
                                 }
                             }
-                        }
-                    ) {
-                        Text("На стол")
-                    }
+                        },
+                        modifier = Modifier.width(120.dp)
+                    )
                 }
             }
         }
@@ -652,10 +657,13 @@ private fun ExtensionsTab(
                     onValueChange = { customExtName = it },
                     label = { Text("Добавить свой модуль (название)") },
                     singleLine = true,
-                    shape = RoundedCornerShape(2.dp),
+                    shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.weight(1f)
                 )
-                Surface(
+                LiquidGlassPillButton(
+                    text = "Добавить",
+                    primary = true,
+                    height = 52.dp,
                     onClick = {
                         if (customExtName.isNotBlank()) {
                             onInstallOrToggle(
@@ -670,17 +678,8 @@ private fun ExtensionsTab(
                             customExtName = ""
                         }
                     },
-                    shape = RoundedCornerShape(2.dp),
-                    color = Color.Transparent,
-                    modifier = Modifier
-                        .height(52.dp)
-                        .clip(RoundedCornerShape(2.dp))
-                        .background(lumiaGradientBrush(atelier.accent))
-                ) {
-                    Box(modifier = Modifier.padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
-                        Text("Добавить", color = Color.White, style = MaterialTheme.typography.labelLarge)
-                    }
-                }
+                    modifier = Modifier.width(126.dp)
+                )
             }
         }
 
@@ -769,15 +768,15 @@ private fun ExtensionCardWithExample(
         }
     }
 
-    Surface(
-        shape = RoundedCornerShape(2.dp),
-        color = atelier.surface,
-        border = BorderStroke(1.dp, if (isExpanded) atelier.accent else atelier.hairline),
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onToggleExpand)
+    LiquidGlassSurface(
+        tier = LiquidGlassTier.CARD,
+        shape = RoundedCornerShape(18.dp),
+        highlighted = isExpanded,
+        onClick = onToggleExpand,
+        modifier = Modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(14.dp)
     ) {
-        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -786,8 +785,8 @@ private fun ExtensionCardWithExample(
                 Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
                     Box(
                         modifier = Modifier
-                            .size(36.dp)
-                            .clip(RoundedCornerShape(2.dp))
+                            .size(38.dp)
+                            .clip(RoundedCornerShape(10.dp))
                             .background(lumiaGradientBrush(if (ext.enabled) atelier.accent else atelier.ink.copy(alpha = 0.4f))),
                         contentAlignment = Alignment.Center
                     ) {
@@ -804,7 +803,14 @@ private fun ExtensionCardWithExample(
                     }
                 }
                 if (buttonLabel != null) {
-                    OutlinedButton(onClick = onAction, shape = RoundedCornerShape(2.dp)) { Text(buttonLabel) }
+                    Spacer(Modifier.width(8.dp))
+                    LiquidGlassPillButton(
+                        text = buttonLabel,
+                        primary = false,
+                        height = 48.dp,
+                        onClick = onAction,
+                        modifier = Modifier.width(116.dp)
+                    )
                 } else {
                     Switch(checked = ext.enabled, onCheckedChange = { onAction() })
                 }

@@ -1,6 +1,7 @@
 package com.example.ui.common
 
 import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -11,6 +12,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -26,7 +28,6 @@ import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Fingerprint
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Share
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -50,18 +51,29 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.Lifecycle
+import com.example.ui.theme.LiquidGlassDefaults
+import com.example.ui.theme.LiquidGlassPillButton
+import com.example.ui.theme.LiquidGlassSurface
+import com.example.ui.theme.LiquidGlassTier
 import com.example.ui.theme.LocalAtelierColors
 import java.io.File
 import java.util.Locale
 
+tailrec fun Context.findFragmentActivity(): FragmentActivity? = when (this) {
+    is FragmentActivity -> this
+    is ContextWrapper -> baseContext.findFragmentActivity()
+    else -> null
+}
+
 /**
- * Exact 3-line attribution block requested by the author:
- * Line 1: Идея и концепция Ирвин Эрвестский
- * Line 2: · (centered dot)
- * Line 3: В.нутрянка WorkShop, est. 2026
+ * Exact 2-line attribution block requested by the author:
+ * Line 1: Идея и концепция: Ирвин Эрвестский
+ * Line 2: Внутрянка WorkShop est.2026
  */
 @Composable
 fun VnutryankaAuthorSignature(
@@ -71,25 +83,19 @@ fun VnutryankaAuthorSignature(
     Column(
         modifier = modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(1.dp)
+        verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
         Text(
-            text = "Идея и концепция Ирвин Эрвестский",
+            text = "Идея и концепция: Ирвин Эрвестский",
             style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Medium,
             color = color,
             textAlign = TextAlign.Center
         )
         Text(
-            text = "·",
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.Bold,
-            color = color,
-            textAlign = TextAlign.Center
-        )
-        Text(
-            text = "В.нутрянка WorkShop, est. 2026",
+            text = "Внутрянка WorkShop est.2026",
             style = MaterialTheme.typography.labelSmall,
-            color = color,
+            color = color.copy(alpha = 0.84f),
             textAlign = TextAlign.Center
         )
     }
@@ -99,17 +105,28 @@ object BiometricAuthHelper {
     private val authenticators =
         BiometricManager.Authenticators.BIOMETRIC_STRONG or BiometricManager.Authenticators.BIOMETRIC_WEAK
 
+    fun canAuthenticateStatus(context: Context): Int {
+        return runCatching {
+            BiometricManager.from(context).canAuthenticate(authenticators)
+        }.getOrDefault(BiometricManager.BIOMETRIC_ERROR_HW_UNAVAILABLE)
+    }
+
     fun canUseBiometric(context: Context): Boolean {
-        val status = BiometricManager.from(context).canAuthenticate(authenticators)
-        return status == BiometricManager.BIOMETRIC_SUCCESS
+        return canAuthenticateStatus(context) == BiometricManager.BIOMETRIC_SUCCESS
+    }
+
+    fun isActivityReadyForPrompt(activity: FragmentActivity): Boolean {
+        if (activity.isFinishing || activity.isDestroyed) return false
+        return activity.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
     }
 
     fun availabilityHint(context: Context): String {
-        return when (BiometricManager.from(context).canAuthenticate(authenticators)) {
+        return when (canAuthenticateStatus(context)) {
             BiometricManager.BIOMETRIC_SUCCESS -> "Датчик биометрии готов к работе"
             BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED -> "На устройстве не добавлен отпечаток или лицо в настройках Android"
             BiometricManager.BIOMETRIC_ERROR_NO_HARDWARE -> "На этом устройстве нет сканера биометрии"
             BiometricManager.BIOMETRIC_ERROR_HW_UNAVAILABLE -> "Датчик биометрии временно недоступен"
+            BiometricManager.BIOMETRIC_ERROR_SECURITY_UPDATE_REQUIRED -> "Требуется обновление безопасности датчика"
             else -> "Биометрия недоступна на текущем устройстве"
         }
     }
@@ -120,44 +137,55 @@ object BiometricAuthHelper {
         subtitle: String = "Подтвердите личность отпечатком или лицом",
         onSuccess: () -> Unit,
         onError: (String) -> Unit
-    ) {
+    ): BiometricPrompt? {
+        if (activity.isFinishing || activity.isDestroyed) return null
         if (!canUseBiometric(activity)) {
             onError(availabilityHint(activity))
-            return
+            return null
         }
-        val executor = ContextCompat.getMainExecutor(activity)
-        val prompt = BiometricPrompt(
-            activity,
-            executor,
-            object : BiometricPrompt.AuthenticationCallback() {
-                override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
-                    super.onAuthenticationSucceeded(result)
-                    onSuccess()
-                }
+        return runCatching {
+            val executor = ContextCompat.getMainExecutor(activity)
+            val prompt = BiometricPrompt(
+                activity,
+                executor,
+                object : BiometricPrompt.AuthenticationCallback() {
+                    override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                        super.onAuthenticationSucceeded(result)
+                        onSuccess()
+                    }
 
-                override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
-                    super.onAuthenticationError(errorCode, errString)
-                    if (errorCode != BiometricPrompt.ERROR_USER_CANCELED &&
-                        errorCode != BiometricPrompt.ERROR_NEGATIVE_BUTTON &&
-                        errorCode != BiometricPrompt.ERROR_CANCELED
-                    ) {
-                        onError(errString.toString())
+                    override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
+                        super.onAuthenticationError(errorCode, errString)
+                        when (errorCode) {
+                            BiometricPrompt.ERROR_USER_CANCELED,
+                            BiometricPrompt.ERROR_NEGATIVE_BUTTON,
+                            BiometricPrompt.ERROR_CANCELED -> Unit
+                            BiometricPrompt.ERROR_LOCKOUT,
+                            BiometricPrompt.ERROR_LOCKOUT_PERMANENT -> {
+                                onError("Биометрия временно заблокирована системой. Введите ПИН-код.")
+                            }
+                            else -> onError(errString.toString().ifBlank { "Ошибка биометрии ($errorCode)" })
+                        }
+                    }
+
+                    override fun onAuthenticationFailed() {
+                        super.onAuthenticationFailed()
+                        onError("Биометрия не распознана, попробуйте ещё раз")
                     }
                 }
-
-                override fun onAuthenticationFailed() {
-                    super.onAuthenticationFailed()
-                    onError("Биометрия не распознана, попробуйте ещё раз")
-                }
-            }
-        )
-        val info = BiometricPrompt.PromptInfo.Builder()
-            .setTitle(title)
-            .setSubtitle(subtitle)
-            .setNegativeButtonText("Ввести ПИН-код")
-            .setAllowedAuthenticators(authenticators)
-            .build()
-        prompt.authenticate(info)
+            )
+            val info = BiometricPrompt.PromptInfo.Builder()
+                .setTitle(title)
+                .setSubtitle(subtitle)
+                .setNegativeButtonText("Ввести ПИН-код")
+                .setAllowedAuthenticators(authenticators)
+                .build()
+            prompt.authenticate(info)
+            prompt
+        }.getOrElse { err ->
+            onError(err.localizedMessage ?: "Не удалось открыть биометрию")
+            null
+        }
     }
 }
 
@@ -274,32 +302,45 @@ fun ShareApkDialog(
     }
     var localError by remember { mutableStateOf<String?>(null) }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = atelier.surface,
-        title = {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Icon(Icons.Default.Share, contentDescription = null, tint = atelier.accent)
-                Text("Понравилось приложение? Посоветуй другу! 😀", color = atelier.ink)
-            }
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Surface(
-                    shape = RoundedCornerShape(4.dp),
-                    color = atelier.background,
-                    border = BorderStroke(1.dp, atelier.accent.copy(alpha = 0.45f)),
-                    modifier = Modifier.fillMaxWidth()
+    Dialog(onDismissRequest = onDismiss) {
+        LiquidGlassSurface(
+            tier = LiquidGlassTier.FLOATING,
+            shape = RoundedCornerShape(26.dp),
+            isDark = atelier.isDark,
+            accentColor = LiquidGlassDefaults.SignatureCobalt,
+            modifier = Modifier.fillMaxWidth(),
+            contentPadding = PaddingValues(18.dp)
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Icon(Icons.Default.Share, contentDescription = null, tint = LiquidGlassDefaults.SignatureCobalt)
+                    Text(
+                        text = "Понравилось приложение? Посоветуй другу! 😀",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = atelier.ink
+                    )
+                }
+
+                LiquidGlassSurface(
+                    tier = LiquidGlassTier.CARD,
+                    shape = RoundedCornerShape(14.dp),
+                    isDark = atelier.isDark,
+                    accentColor = LiquidGlassDefaults.SignatureCobalt,
+                    modifier = Modifier.fillMaxWidth(),
+                    contentPadding = PaddingValues(10.dp)
                 ) {
                     Row(
-                        modifier = Modifier.padding(10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(36.dp)
-                                .background(atelier.accent, RoundedCornerShape(4.dp)),
+                                .size(38.dp)
+                                .background(LiquidGlassDefaults.SignatureCobalt, RoundedCornerShape(10.dp)),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(Icons.Default.Android, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
@@ -326,6 +367,7 @@ fun ShareApkDialog(
                     leadingIcon = { Icon(Icons.Default.Email, contentDescription = null) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                     singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.fillMaxWidth().testTag("share_apk_email_input")
                 )
 
@@ -335,6 +377,7 @@ fun ShareApkDialog(
                     label = { Text("Приветственный текст") },
                     minLines = 3,
                     maxLines = 4,
+                    shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.fillMaxWidth().testTag("share_apk_greeting_input")
                 )
 
@@ -342,12 +385,16 @@ fun ShareApkDialog(
                     Text(err, style = MaterialTheme.typography.labelSmall, color = atelier.secondaryAccent)
                 }
 
-                Button(
+                LiquidGlassPillButton(
+                    text = "Отправить APK на e-mail",
+                    icon = Icons.Default.Email,
+                    primary = true,
+                    height = 50.dp,
                     onClick = {
                         val trimmed = email.trim()
                         if (trimmed.isEmpty() || !trimmed.contains("@")) {
                             localError = "Введите корректный e-mail или нажмите «Поделиться в...»"
-                            return@Button
+                            return@LiquidGlassPillButton
                         }
                         ApkShareHelper.sendApkByEmail(context, trimmed, greeting)
                             .onSuccess { msg ->
@@ -359,13 +406,13 @@ fun ShareApkDialog(
                             }
                     },
                     modifier = Modifier.fillMaxWidth().testTag("share_apk_send_email_button")
-                ) {
-                    Icon(Icons.Default.Email, contentDescription = null)
-                    Spacer(Modifier.width(8.dp))
-                    Text("Отправить APK на e-mail")
-                }
+                )
 
-                OutlinedButton(
+                LiquidGlassPillButton(
+                    text = "Поделиться в...",
+                    icon = Icons.Default.Share,
+                    primary = false,
+                    height = 48.dp,
                     onClick = {
                         ApkShareHelper.shareApkViaChooser(context, greeting)
                             .onSuccess { msg ->
@@ -377,17 +424,14 @@ fun ShareApkDialog(
                             }
                     },
                     modifier = Modifier.fillMaxWidth().testTag("share_apk_chooser_button")
-                ) {
-                    Icon(Icons.Default.Share, contentDescription = null)
-                    Spacer(Modifier.width(8.dp))
-                    Text("Поделиться в...")
+                )
+
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    TextButton(onClick = onDismiss) { Text("Закрыть") }
                 }
             }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) { Text("Закрыть") }
         }
-    )
+    }
 }
 
 @Composable
@@ -405,19 +449,31 @@ fun SecurityOnboardingDialog(
     var enableBio by remember { mutableStateOf(currentBiometricEnabled || bioReady) }
     var pinError by remember { mutableStateOf<String?>(null) }
 
-    AlertDialog(
-        onDismissRequest = onKeepDefault,
-        containerColor = atelier.surface,
-        title = {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Icon(Icons.Default.Lock, contentDescription = null, tint = atelier.accent)
-                Text("Первый вход по коду 1111", color = atelier.ink)
-            }
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Dialog(onDismissRequest = onKeepDefault) {
+        LiquidGlassSurface(
+            tier = LiquidGlassTier.FLOATING,
+            shape = RoundedCornerShape(26.dp),
+            isDark = atelier.isDark,
+            accentColor = LiquidGlassDefaults.SignatureCobalt,
+            modifier = Modifier.fillMaxWidth(),
+            contentPadding = PaddingValues(18.dp)
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(Icons.Default.Lock, contentDescription = null, tint = LiquidGlassDefaults.SignatureCobalt)
+                    Text(
+                        text = "Защита и быстрый вход",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = atelier.ink
+                    )
+                }
+
                 Text(
-                    "Вы вошли по стартовому ПИН-коду 1111. Хотите заменить его на свой 4-значный ПИН или включить вход по биометрии?",
+                    "Стартовый ПИН-код — 1111. Хотите заменить его на свой 4-значный ПИН или включить вход по биометрии?",
                     style = MaterialTheme.typography.bodyMedium,
                     color = atelier.ink.copy(alpha = 0.85f)
                 )
@@ -432,17 +488,20 @@ fun SecurityOnboardingDialog(
                     placeholder = { Text("Например, 2580") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                     singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.fillMaxWidth().testTag("onboarding_custom_pin_input")
                 )
 
-                Surface(
-                    shape = RoundedCornerShape(4.dp),
-                    color = atelier.background,
-                    border = BorderStroke(1.dp, atelier.hairline),
-                    modifier = Modifier.fillMaxWidth()
+                LiquidGlassSurface(
+                    tier = LiquidGlassTier.CARD,
+                    shape = RoundedCornerShape(14.dp),
+                    isDark = atelier.isDark,
+                    accentColor = LiquidGlassDefaults.SignatureCobalt,
+                    modifier = Modifier.fillMaxWidth(),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                        modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
@@ -451,7 +510,7 @@ fun SecurityOnboardingDialog(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Icon(Icons.Default.Fingerprint, contentDescription = null, tint = atelier.accent)
+                            Icon(Icons.Default.Fingerprint, contentDescription = null, tint = LiquidGlassDefaults.SignatureCobalt)
                             Column {
                                 Text("Вход по биометрии", style = MaterialTheme.typography.labelLarge, color = atelier.ink)
                                 Text(
@@ -472,32 +531,36 @@ fun SecurityOnboardingDialog(
                 pinError?.let {
                     Text(it, style = MaterialTheme.typography.labelSmall, color = atelier.secondaryAccent)
                 }
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    if (newPin.isNotEmpty() && newPin.length < 4) {
-                        pinError = "Введите все 4 цифры или оставьте поле пустым"
-                        return@Button
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    TextButton(
+                        onClick = onKeepDefault,
+                        modifier = Modifier.testTag("onboarding_keep_default_button")
+                    ) {
+                        Text("Оставить 1111")
                     }
-                    if (newPin.length == 4) {
-                        onSaveCustomPin(newPin)
-                    }
-                    onToggleBiometric(enableBio)
-                },
-                modifier = Modifier.testTag("onboarding_save_security_button")
-            ) {
-                Text("Сохранить")
-            }
-        },
-        dismissButton = {
-            TextButton(
-                onClick = onKeepDefault,
-                modifier = Modifier.testTag("onboarding_keep_default_button")
-            ) {
-                Text("Оставить 1111")
+                    LiquidGlassPillButton(
+                        text = "Сохранить",
+                        primary = true,
+                        height = 48.dp,
+                        onClick = {
+                            if (newPin.isNotEmpty() && newPin.length < 4) {
+                                pinError = "Введите все 4 цифры или оставьте поле пустым"
+                                return@LiquidGlassPillButton
+                            }
+                            if (newPin.length == 4) {
+                                onSaveCustomPin(newPin)
+                            }
+                            onToggleBiometric(enableBio)
+                        },
+                        modifier = Modifier.weight(1f).testTag("onboarding_save_security_button")
+                    )
+                }
             }
         }
-    )
+    }
 }

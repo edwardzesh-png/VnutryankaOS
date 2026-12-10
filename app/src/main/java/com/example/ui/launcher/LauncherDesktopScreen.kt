@@ -156,6 +156,8 @@ import com.example.ui.common.VaultUnlockDialog
 import com.example.ui.common.rememberAtelierFeedback
 import com.example.ui.common.rememberDeviceParallaxOffset
 import com.example.ui.studio.MetroButtonTooltipBox
+import com.example.ui.theme.LiquidGlassSurface
+import com.example.ui.theme.LiquidGlassTier
 import com.example.ui.theme.LocalAtelierColors
 import com.example.util.WallpaperMonetExtractor
 import java.io.File
@@ -847,7 +849,7 @@ fun LauncherDesktopScreen(
         val folderApps = installedApps.filter { it.packageName in folder.appPackageNames() }
         AlertDialog(
             onDismissRequest = { folderStackIds.clear() },
-            containerColor = atelier.surface,
+            containerColor = atelier.surface.copy(alpha = 0.94f),
             title = {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -1010,7 +1012,7 @@ fun LauncherDesktopScreen(
     if (showDrawer) {
         ModalBottomSheet(
             onDismissRequest = { showDrawer = false },
-            containerColor = atelier.surface
+            containerColor = atelier.surface.copy(alpha = 0.93f)
         ) {
             AppDrawerContent(
                 installedApps = installedApps,
@@ -1036,7 +1038,7 @@ fun LauncherDesktopScreen(
     if (showQuickSettings) {
         ModalBottomSheet(
             onDismissRequest = { showQuickSettings = false },
-            containerColor = atelier.surface
+            containerColor = atelier.surface.copy(alpha = 0.93f)
         ) {
             QuickSettingsPanel(
                 profile = profile,
@@ -1105,7 +1107,7 @@ fun LauncherDesktopScreen(
     customizerTarget?.let { (tileKey, tileTitle) ->
         ModalBottomSheet(
             onDismissRequest = { customizerTarget = null },
-            containerColor = atelier.surface
+            containerColor = atelier.surface.copy(alpha = 0.93f)
         ) {
             TileAndIconCustomizerSheet(
                 tileKey = tileKey,
@@ -1126,7 +1128,7 @@ fun LauncherDesktopScreen(
     if (showVoiceSheet) {
         ModalBottomSheet(
             onDismissRequest = { showVoiceSheet = false },
-            containerColor = atelier.surface
+            containerColor = atelier.surface.copy(alpha = 0.93f)
         ) {
             VoiceControlSheet(
                 onExecuteCommand = { cmd ->
@@ -1277,17 +1279,15 @@ private fun LauncherTopBar(
             tooltipText = "Открывает плиточный хаб настройки иконок, тем, сетки и обоев.",
             modifier = Modifier.weight(1f, fill = false)
         ) {
-            Surface(
-                onClick = onHubClick,
+            LiquidGlassSurface(
+                tier = if (isMaterial) LiquidGlassTier.FLOATING else LiquidGlassTier.SUBTLE,
                 shape = shape,
-                color = if (isMaterial) atelier.surface.copy(alpha = 0.9f) else Color.Transparent,
-                border = if (isMaterial) BorderStroke(1.dp, atelier.hairline) else null,
-                modifier = Modifier.testTag("topbar_hub_chip")
+                accentColor = atelier.accent,
+                onClick = onHubClick,
+                modifier = Modifier.testTag("topbar_hub_chip"),
+                contentPadding = PaddingValues(horizontal = if (isMaterial) 12.dp else 8.dp, vertical = 7.dp)
             ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = if (isMaterial) 12.dp else 4.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(
                         modifier = Modifier
                             .size(8.dp)
@@ -1312,14 +1312,15 @@ private fun LauncherTopBar(
                     tooltipTitle = "Отменить шаг ($undoCount)",
                     tooltipText = "Откатывает последнее изменение темы, сетки или стиля плиток."
                 ) {
-                    Surface(
-                        onClick = onUndoClick,
+                    LiquidGlassSurface(
+                        tier = LiquidGlassTier.ELEVATED,
                         shape = shape,
-                        color = atelier.primary.copy(alpha = 0.16f),
-                        border = BorderStroke(1.dp, atelier.primary),
-                        modifier = Modifier.size(36.dp).testTag("topbar_undo_button")
+                        accentColor = atelier.primary,
+                        highlighted = true,
+                        onClick = onUndoClick,
+                        modifier = Modifier.size(38.dp).testTag("topbar_undo_button")
                     ) {
-                        Box(contentAlignment = Alignment.Center) {
+                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                             Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = "Отменить шаг", tint = atelier.primary, modifier = Modifier.size(18.dp))
                         }
                     }
@@ -1329,18 +1330,19 @@ private fun LauncherTopBar(
                 tooltipTitle = "Режим одной руки",
                 tooltipText = "Сдвигает верхние плитки и папки ниже к большому пальцу."
             ) {
-                Surface(
-                    onClick = onToggleReachability,
+                LiquidGlassSurface(
+                    tier = if (reachabilityEnabled) LiquidGlassTier.ELEVATED else LiquidGlassTier.FLOATING,
                     shape = shape,
-                    color = if (reachabilityEnabled) atelier.primary else atelier.surface.copy(alpha = 0.78f),
-                    border = BorderStroke(1.dp, if (reachabilityEnabled) atelier.primary else atelier.hairline),
-                    modifier = Modifier.size(36.dp).testTag("topbar_reachability_button")
+                    accentColor = atelier.primary,
+                    highlighted = reachabilityEnabled,
+                    onClick = onToggleReachability,
+                    modifier = Modifier.size(38.dp).testTag("topbar_reachability_button")
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = Icons.Default.SwipeDown,
                             contentDescription = "Одной рукой",
-                            tint = if (reachabilityEnabled) Color.White else atelier.ink,
+                            tint = if (reachabilityEnabled) atelier.primary else atelier.ink,
                             modifier = Modifier.size(18.dp)
                         )
                     }
@@ -1350,11 +1352,14 @@ private fun LauncherTopBar(
                 tooltipTitle = "Режим стола: Lumia / Material / Win",
                 tooltipText = "Переключает рабочий стол между живыми плитками Lumia, сеткой Material и рабочим столом Win."
             ) {
-                Surface(
-                    onClick = onToggleLayout,
+                LiquidGlassSurface(
+                    tier = LiquidGlassTier.ELEVATED,
                     shape = shape,
-                    color = atelier.accent,
-                    modifier = Modifier.testTag("topbar_layout_toggle")
+                    accentColor = atelier.accent,
+                    highlighted = true,
+                    onClick = onToggleLayout,
+                    modifier = Modifier.testTag("topbar_layout_toggle"),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
                 ) {
                     Text(
                         text = when (layoutMode) {
@@ -1363,8 +1368,8 @@ private fun LauncherTopBar(
                             DesktopLayoutMode.WIN_DESKTOP -> "Win"
                         },
                         style = MaterialTheme.typography.labelSmall,
-                        color = Color.White,
-                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 7.dp)
+                        fontWeight = FontWeight.Bold,
+                        color = atelier.accent
                     )
                 }
             }
@@ -1372,14 +1377,14 @@ private fun LauncherTopBar(
                 tooltipTitle = "Командная строка Win+S",
                 tooltipText = "Мгновенный поиск приложений, папок, виджетов и быстрый калькулятор (= 245*18)."
             ) {
-                Surface(
-                    onClick = onQuickSearchClick,
+                LiquidGlassSurface(
+                    tier = LiquidGlassTier.FLOATING,
                     shape = shape,
-                    color = atelier.surface.copy(alpha = 0.78f),
-                    border = BorderStroke(1.dp, atelier.hairline),
-                    modifier = Modifier.size(36.dp).testTag("quick_command_button")
+                    accentColor = atelier.accent,
+                    onClick = onQuickSearchClick,
+                    modifier = Modifier.size(38.dp).testTag("quick_command_button")
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Icon(Icons.Default.Search, contentDescription = "Командная строка Win+S", tint = atelier.ink, modifier = Modifier.size(18.dp))
                     }
                 }
@@ -1388,14 +1393,14 @@ private fun LauncherTopBar(
                 tooltipTitle = "Блокировка экрана",
                 tooltipText = "Включает активный экран блокировки мастерской и автоматически закрывает сейф-папки."
             ) {
-                Surface(
-                    onClick = onLockClick,
+                LiquidGlassSurface(
+                    tier = LiquidGlassTier.FLOATING,
                     shape = shape,
-                    color = atelier.surface.copy(alpha = 0.78f),
-                    border = BorderStroke(1.dp, atelier.hairline),
-                    modifier = Modifier.size(36.dp).testTag("topbar_lock_button")
+                    accentColor = atelier.accent,
+                    onClick = onLockClick,
+                    modifier = Modifier.size(38.dp).testTag("topbar_lock_button")
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Icon(Icons.Default.Lock, contentDescription = "Блокировать экран", tint = atelier.ink, modifier = Modifier.size(17.dp))
                     }
                 }
@@ -1404,14 +1409,14 @@ private fun LauncherTopBar(
                 tooltipTitle = "Голосовое управление",
                 tooltipText = "Открывает голосовой ввод команд: запуск приложений, тем, фотостудии и гида."
             ) {
-                Surface(
-                    onClick = onVoiceClick,
+                LiquidGlassSurface(
+                    tier = LiquidGlassTier.FLOATING,
                     shape = shape,
-                    color = atelier.surface.copy(alpha = 0.78f),
-                    border = BorderStroke(1.dp, atelier.hairline),
-                    modifier = Modifier.size(36.dp).testTag("voice_button")
+                    accentColor = atelier.accent,
+                    onClick = onVoiceClick,
+                    modifier = Modifier.size(38.dp).testTag("voice_button")
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Icon(Icons.Default.Mic, contentDescription = "Голосовое управление", tint = atelier.ink, modifier = Modifier.size(18.dp))
                     }
                 }
@@ -1420,14 +1425,14 @@ private fun LauncherTopBar(
                 tooltipTitle = "Быстрая панель настроек",
                 tooltipText = "Открывает быстрые переключатели макета, тем, минимализма, фокуса и гида."
             ) {
-                Surface(
-                    onClick = onQuickSettings,
+                LiquidGlassSurface(
+                    tier = LiquidGlassTier.FLOATING,
                     shape = shape,
-                    color = atelier.surface.copy(alpha = 0.78f),
-                    border = BorderStroke(1.dp, atelier.hairline),
-                    modifier = Modifier.size(36.dp).testTag("quick_settings_button")
+                    accentColor = atelier.accent,
+                    onClick = onQuickSettings,
+                    modifier = Modifier.size(38.dp).testTag("quick_settings_button")
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Icon(Icons.Default.Tune, contentDescription = "Быстрая панель настроек", tint = atelier.ink, modifier = Modifier.size(18.dp))
                     }
                 }
@@ -1701,14 +1706,15 @@ private fun AtelierHeroClockWidget(
     val timeText = remember { SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date()) }
     val dateText = remember { SimpleDateFormat("EEEE, d MMMM", Locale("ru")).format(Date()) }
 
-    Surface(
-        onClick = onOpenLockScreens,
+    LiquidGlassSurface(
+        tier = if (minimalMode) LiquidGlassTier.SUBTLE else LiquidGlassTier.ELEVATED,
         shape = RoundedCornerShape(22.dp),
-        color = atelier.surface.copy(alpha = if (minimalMode) 0.55f else 0.92f),
-        border = if (minimalMode) null else BorderStroke(1.5.dp, atelier.ink),
-        modifier = Modifier.fillMaxWidth().testTag("hero_clock_widget")
+        accentColor = atelier.accent,
+        onClick = onOpenLockScreens,
+        modifier = Modifier.fillMaxWidth().testTag("hero_clock_widget"),
+        contentPadding = PaddingValues(18.dp)
     ) {
-        Column(modifier = Modifier.padding(18.dp)) {
+        Column {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -1731,7 +1737,7 @@ private fun AtelierHeroClockWidget(
                 if (!minimalMode) {
                     Surface(
                         onClick = onOpenHub,
-                        shape = RoundedCornerShape(10.dp),
+                        shape = CircleShape,
                         color = atelier.accent
                     ) {
                         Text(
@@ -1750,7 +1756,7 @@ private fun AtelierHeroClockWidget(
                     stickers.take(4).forEach { sticker ->
                         Surface(
                             shape = RoundedCornerShape(8.dp),
-                            color = atelier.background,
+                            color = atelier.background.copy(alpha = 0.75f),
                             border = BorderStroke(1.dp, atelier.hairline)
                         ) {
                             Text(
@@ -1775,14 +1781,16 @@ private fun CustomWidgetCard(
 ) {
     val atelier = LocalAtelierColors.current
     val accent = parseHexColor(widget.accentHex, atelier.accent)
-    Surface(
-        onClick = onClick,
+    LiquidGlassSurface(
+        tier = LiquidGlassTier.CARD,
         shape = RoundedCornerShape(18.dp),
-        color = atelier.surface.copy(alpha = 0.94f),
-        border = if (minimalMode) null else BorderStroke(1.2.dp, accent),
-        modifier = Modifier.width((widget.spanCols * 84).coerceIn(150, 310).dp)
+        accentColor = accent,
+        highlighted = !minimalMode,
+        onClick = onClick,
+        modifier = Modifier.width((widget.spanCols * 84).coerceIn(150, 310).dp),
+        contentPadding = PaddingValues(14.dp)
     ) {
-        Column(modifier = Modifier.padding(14.dp)) {
+        Column {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween
@@ -1960,18 +1968,17 @@ private fun LauncherDock(
     onOpenChat: () -> Unit
 ) {
     val atelier = LocalAtelierColors.current
-    Surface(
+    LiquidGlassSurface(
+        tier = LiquidGlassTier.FLOATING,
+        shape = RoundedCornerShape(26.dp),
+        accentColor = atelier.accent,
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 10.dp),
-        shape = RoundedCornerShape(22.dp),
-        color = atelier.surface.copy(alpha = if (minimalMode) 0.72f else 0.96f),
-        border = if (minimalMode) null else BorderStroke(1.5.dp, atelier.ink)
+        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp)
     ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 10.dp, vertical = 8.dp),
+            modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically
         ) {

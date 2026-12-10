@@ -63,6 +63,8 @@ import com.example.data.model.StudioDestination
 import com.example.data.model.ThemeCatalog
 import com.example.data.model.colorToHex
 import com.example.data.model.parseHexColor
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.heightIn
 import com.example.ui.launcher.LiveTileAndIconPreviewCard
 import com.example.ui.launcher.LiveWallpaperCanvas
 import com.example.ui.launcher.MetroOptionTileChip
@@ -70,6 +72,10 @@ import com.example.ui.launcher.VisualIconFilterRow
 import com.example.ui.launcher.VisualIconScaleRow
 import com.example.ui.launcher.VisualIconShapeRow
 import com.example.ui.launcher.lumiaGradientBrush
+import com.example.ui.theme.LiquidGlassDefaults
+import com.example.ui.theme.LiquidGlassPillButton
+import com.example.ui.theme.LiquidGlassSurface
+import com.example.ui.theme.LiquidGlassTier
 import com.example.ui.theme.LocalAtelierColors
 
 enum class HubSheetTopic {
@@ -108,6 +114,7 @@ fun HubTilePickerSheetContent(
     onDismiss: () -> Unit
 ) {
     val atelier = LocalAtelierColors.current
+    val activeAccent = if (atelier.accent == Color.Unspecified) LiquidGlassDefaults.SignatureCobalt else atelier.accent
     val corner = metro.tileCornerDp.dp
     val activeShape = IconShapeOption.fromRaw(profile.iconShape)
     val activeStyle = MetroTileStyle.fromRaw(metro.tileStyle)
@@ -272,26 +279,18 @@ fun HubTilePickerSheetContent(
                     tooltipTitle = "Свои фотообои",
                     tooltipText = "Открывает Фотостудию для загрузки снимка из галереи и наложения фильтров"
                 ) {
-                    Surface(
+                    LiquidGlassPillButton(
+                        text = "Поставить своё фото через Фотостудию",
                         onClick = onNavigateToPhotoStudio,
-                        shape = RoundedCornerShape(corner),
-                        color = Color.Transparent,
+                        primary = true,
+                        icon = Icons.Default.PhotoFilter,
+                        height = 50.dp,
+                        accentColor = activeAccent,
+                        isDark = atelier.isDark,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(corner))
-                            .background(lumiaGradientBrush(atelier.accent))
                             .testTag("sheet_open_photo_wallpaper")
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(vertical = 12.dp, horizontal = 14.dp),
-                            horizontalArrangement = Arrangement.Center,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(Icons.Default.PhotoFilter, contentDescription = null, tint = Color.White)
-                            Spacer(Modifier.width(8.dp))
-                            Text("Поставить своё фото через Фотостудию", color = Color.White, style = MaterialTheme.typography.titleSmall)
-                        }
-                    }
+                    )
                 }
             }
 
@@ -304,15 +303,17 @@ fun HubTilePickerSheetContent(
                 )
                 GridCatalog.grids.forEach { grid ->
                     val selected = profile.gridIndex == grid.index
-                    Surface(
+                    LiquidGlassSurface(
+                        tier = if (selected) LiquidGlassTier.ELEVATED else LiquidGlassTier.CARD,
+                        shape = RoundedCornerShape(corner.coerceAtLeast(14.dp)),
+                        isDark = atelier.isDark,
+                        accentColor = activeAccent,
+                        highlighted = selected,
                         onClick = { onSelectGrid(grid.index) },
-                        shape = RoundedCornerShape(corner),
-                        color = if (selected) atelier.accent.copy(alpha = 0.14f) else atelier.background,
-                        border = BorderStroke(if (selected) 2.dp else 1.dp, if (selected) atelier.accent else atelier.hairline),
-                        modifier = Modifier.fillMaxWidth().testTag("sheet_grid_${grid.index}")
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("sheet_grid_${grid.index}"),
+                        contentPadding = PaddingValues(12.dp)
                     ) {
                         Row(
-                            modifier = Modifier.padding(12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
@@ -320,14 +321,14 @@ fun HubTilePickerSheetContent(
                             GridMiniMatrixPreview(
                                 columns = grid.columns,
                                 rows = grid.rows,
-                                tint = if (selected) atelier.accent else atelier.ink
+                                tint = if (selected) activeAccent else atelier.ink
                             )
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(grid.title, style = MaterialTheme.typography.titleSmall, color = atelier.ink, fontWeight = FontWeight.Bold)
                                 Text(grid.description, style = MaterialTheme.typography.labelSmall, color = atelier.ink.copy(alpha = 0.72f))
                             }
                             if (selected) {
-                                Icon(Icons.Default.Check, contentDescription = "Выбрано", tint = atelier.accent)
+                                Icon(Icons.Default.Check, contentDescription = "Выбрано", tint = activeAccent)
                             }
                         }
                     }
@@ -376,16 +377,15 @@ fun HubTilePickerSheetContent(
             }
         }
 
-        Surface(
+        LiquidGlassPillButton(
+            text = "Готово",
             onClick = onDismiss,
-            shape = RoundedCornerShape(corner),
-            color = atelier.ink,
+            primary = true,
+            height = 50.dp,
+            accentColor = activeAccent,
+            isDark = atelier.isDark,
             modifier = Modifier.fillMaxWidth()
-        ) {
-            Box(modifier = Modifier.padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
-                Text("Готово", color = atelier.background, style = MaterialTheme.typography.titleSmall)
-            }
-        }
+        )
         Spacer(Modifier.height(10.dp))
     }
 }
@@ -438,20 +438,24 @@ private fun HubRgbMixerContent(
     val previewHex = colorToHex(previewColor)
     val bgSwatches = if (profile.darkMode) ThemeCatalog.backgroundSwatchesDark else ThemeCatalog.backgroundSwatchesLight
 
-    Surface(
-        shape = RoundedCornerShape(corner),
-        color = atelier.background,
-        border = BorderStroke(1.dp, atelier.hairline),
-        modifier = Modifier.fillMaxWidth()
+    val activeAccent = if (atelier.accent == Color.Unspecified) LiquidGlassDefaults.SignatureCobalt else atelier.accent
+
+    LiquidGlassSurface(
+        tier = LiquidGlassTier.CARD,
+        shape = RoundedCornerShape(corner.coerceAtLeast(16.dp)),
+        isDark = atelier.isDark,
+        accentColor = activeAccent,
+        modifier = Modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(12.dp)
     ) {
-        Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Быстрые оттенки фона", style = MaterialTheme.typography.labelSmall, color = atelier.ink)
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(bgSwatches) { hex ->
                     val selected = metro.customBackgroundHex.equals(hex, ignoreCase = true)
                     Box(
                         modifier = Modifier
-                            .size(26.dp)
+                            .size(28.dp)
                             .clip(CircleShape)
                             .background(parseHexColor(hex))
                             .border(if (selected) 2.dp else 1.dp, atelier.ink, CircleShape)
@@ -487,28 +491,22 @@ private fun HubRgbMixerContent(
                 Slider(value = b, onValueChange = { b = it }, modifier = Modifier.weight(1f))
             }
 
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                TextButton(onClick = { onApplyColors(null, "", "", "") }) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = { onApplyColors(null, "", "", "") }, modifier = Modifier.heightIn(min = 48.dp)) {
                     Text("Сбросить фон", style = MaterialTheme.typography.labelSmall)
                 }
-                Surface(
+                LiquidGlassPillButton(
+                    text = "Применить цвет",
                     onClick = {
                         if (targetSlot == "ACCENT") onApplyColors(previewHex, null, null, null)
                         else onApplyColors(null, previewHex, null, null)
                     },
-                    shape = RoundedCornerShape(corner),
-                    color = Color.Transparent,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(corner))
-                        .background(lumiaGradientBrush(atelier.accent))
-                ) {
-                    Text(
-                        text = "Применить цвет",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = Color.White,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
-                    )
-                }
+                    primary = true,
+                    height = 48.dp,
+                    accentColor = activeAccent,
+                    isDark = atelier.isDark,
+                    modifier = Modifier.width(168.dp)
+                )
             }
         }
     }
@@ -558,13 +556,17 @@ private fun HubGesturesSheetContent(
         val activeSpec = gestureTargets.firstOrNull { it.key == current }
         val justConfirmed = confirmedSlot?.first == key
 
-        Surface(
-            shape = RoundedCornerShape(corner),
-            color = atelier.background,
-            border = BorderStroke(1.dp, if (justConfirmed) atelier.accent else atelier.hairline),
-            modifier = Modifier.fillMaxWidth().testTag("gesture_card_$key")
+        val activeAccent = if (atelier.accent == Color.Unspecified) LiquidGlassDefaults.SignatureCobalt else atelier.accent
+        LiquidGlassSurface(
+            tier = if (justConfirmed) LiquidGlassTier.ELEVATED else LiquidGlassTier.CARD,
+            shape = RoundedCornerShape(corner.coerceAtLeast(14.dp)),
+            isDark = atelier.isDark,
+            accentColor = activeAccent,
+            highlighted = justConfirmed,
+            modifier = Modifier.fillMaxWidth().testTag("gesture_card_$key"),
+            contentPadding = PaddingValues(12.dp)
         ) {
-            Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,

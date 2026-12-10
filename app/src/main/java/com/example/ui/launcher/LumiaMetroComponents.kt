@@ -102,6 +102,8 @@ import com.example.data.model.parseHexColor
 import com.example.service.VnutryankaNotificationListener
 import com.example.system.MediaSessionBridge
 import com.example.system.SystemIntegrationHelper
+import com.example.ui.theme.LiquidGlassSurface
+import com.example.ui.theme.LiquidGlassTier
 import com.example.ui.theme.LocalAtelierColors
 import kotlinx.coroutines.delay
 import java.io.File
@@ -1415,15 +1417,15 @@ fun LumiaMetroAppBar(
     onOpenChat: () -> Unit
 ) {
     val atelier = LocalAtelierColors.current
-    Surface(
+    LiquidGlassSurface(
+        tier = LiquidGlassTier.FLOATING,
+        shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
+        accentColor = atelier.accent,
         modifier = Modifier.fillMaxWidth().testTag("lumia_app_bar"),
-        color = atelier.surface.copy(alpha = if (minimalMode) 0.72f else 0.92f),
-        border = if (minimalMode) null else BorderStroke(1.dp, atelier.hairline)
+        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
     ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 8.dp),
+            modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically
         ) {

@@ -88,6 +88,14 @@ import com.example.ui.launcher.MetroOptionTileChip
 import com.example.ui.launcher.VisualIconShapeRow
 import com.example.ui.launcher.lumiaGradientBrush
 import com.example.ui.launcher.resolveComposeIconShape
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.heightIn
+import com.example.ui.theme.LiquidGlassChip
+import com.example.ui.theme.LiquidGlassDefaults
+import com.example.ui.theme.LiquidGlassIconBadge
+import com.example.ui.theme.LiquidGlassPillButton
+import com.example.ui.theme.LiquidGlassSurface
+import com.example.ui.theme.LiquidGlassTier
 import com.example.ui.theme.LocalAtelierColors
 import com.example.ui.theme.StudioStyleId
 
@@ -126,15 +134,17 @@ fun ThemesManagerScreen(
     val currentBuiltIn = ThemeCatalog.byId(profile.activeThemeId)
     val cornerDp = metro.tileCornerDp
 
+    val activeAccent = if (atelier.accent == Color.Unspecified) LiquidGlassDefaults.SignatureCobalt else atelier.accent
+
     Scaffold(
-        containerColor = atelier.background
+        containerColor = Color.Transparent,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0)
     ) { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
                 .padding(top = 8.dp)
-                .navigationBarsPadding()
         ) {
             Row(
                 modifier = Modifier
@@ -142,17 +152,15 @@ fun ThemesManagerScreen(
                     .padding(horizontal = 16.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Surface(
+                LiquidGlassIconBadge(
+                    icon = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = "Назад",
                     onClick = onBack,
-                    shape = RoundedCornerShape(cornerDp.dp),
-                    color = atelier.surface,
-                    border = BorderStroke(1.dp, atelier.ink),
-                    modifier = Modifier.size(42.dp).testTag("themes_back_button")
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Назад", tint = atelier.ink)
-                    }
-                }
+                    size = 48.dp,
+                    isDark = atelier.isDark,
+                    accentColor = activeAccent,
+                    modifier = Modifier.testTag("themes_back_button")
+                )
                 Spacer(Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text("темы и стили", style = MaterialTheme.typography.headlineMedium, color = atelier.ink)
@@ -164,62 +172,80 @@ fun ThemesManagerScreen(
                     )
                 }
                 if (undoCount > 0) {
-                    Surface(
+                    LiquidGlassSurface(
+                        tier = LiquidGlassTier.ELEVATED,
+                        shape = CircleShape,
+                        isDark = atelier.isDark,
+                        accentColor = activeAccent,
+                        highlighted = true,
                         onClick = onUndoCustomization,
-                        shape = RoundedCornerShape(cornerDp.dp),
-                        color = atelier.surface,
-                        border = BorderStroke(1.dp, atelier.accent),
-                        modifier = Modifier.padding(end = 6.dp).height(40.dp).testTag("themes_undo_button")
+                        modifier = Modifier.padding(end = 6.dp).height(48.dp).testTag("themes_undo_button"),
+                        contentPadding = PaddingValues(horizontal = 12.dp)
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            modifier = Modifier.align(Alignment.Center)
                         ) {
-                            Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = "Отмена", tint = atelier.accent, modifier = Modifier.size(16.dp))
+                            Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = "Отмена", tint = activeAccent, modifier = Modifier.size(16.dp))
                             Text("($undoCount)", style = MaterialTheme.typography.labelMedium, color = atelier.ink)
                         }
                     }
                 }
-                Surface(
+                LiquidGlassIconBadge(
+                    icon = Icons.Default.QrCodeScanner,
+                    contentDescription = "Сканер QR темы",
                     onClick = { showQrImporter = true },
-                    shape = RoundedCornerShape(cornerDp.dp),
-                    color = atelier.surface,
-                    border = BorderStroke(1.dp, atelier.primary),
-                    modifier = Modifier.size(40.dp).testTag("themes_open_qr_scanner")
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.Default.QrCodeScanner, contentDescription = "Сканер QR темы", tint = atelier.primary, modifier = Modifier.size(20.dp))
-                    }
-                }
+                    size = 48.dp,
+                    isDark = atelier.isDark,
+                    accentColor = activeAccent,
+                    modifier = Modifier.testTag("themes_open_qr_scanner")
+                )
             }
 
-            // Windows Phone Metro Pivot Header
-            Row(
+            // Liquid Glass Pivot Header
+            LiquidGlassSurface(
+                tier = LiquidGlassTier.SUBTLE,
+                shape = CircleShape,
+                isDark = atelier.isDark,
+                accentColor = activeAccent,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(18.dp)
+                contentPadding = PaddingValues(4.dp)
             ) {
-                listOf(
-                    Triple(0, "30 тем", "tab_30_themes"),
-                    Triple(1, "редактор", "tab_theme_editor"),
-                    Triple(2, "экспорт ос", "tab_cross_platform")
-                ).forEach { (idx, label, tag) ->
-                    val active = selectedTab == idx
-                    Column(
-                        modifier = Modifier
-                            .clickable { selectedTab = idx }
-                            .testTag(tag)
-                    ) {
-                        Text(
-                            text = label,
-                            style = MaterialTheme.typography.titleLarge,
-                            color = if (active) atelier.ink else atelier.ink.copy(alpha = 0.35f)
-                        )
-                        if (active) {
-                            Spacer(Modifier.height(2.dp))
-                            Box(Modifier.width(44.dp).height(3.dp).background(atelier.accent))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    listOf(
+                        Triple(0, "30 тем", "tab_30_themes"),
+                        Triple(1, "редактор", "tab_theme_editor"),
+                        Triple(2, "экспорт ос", "tab_cross_platform")
+                    ).forEach { (idx, label, tag) ->
+                        val active = selectedTab == idx
+                        LiquidGlassSurface(
+                            tier = if (active) LiquidGlassTier.ELEVATED else LiquidGlassTier.SUBTLE,
+                            shape = CircleShape,
+                            isDark = atelier.isDark,
+                            accentColor = activeAccent,
+                            highlighted = active,
+                            onClick = { selectedTab = idx },
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                                .testTag(tag),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp)
+                        ) {
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                color = if (active) (if (atelier.isDark) Color.White else Color(0xFF0F172A)) else atelier.ink.copy(alpha = 0.65f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.align(Alignment.Center)
+                            )
                         }
                     }
                 }
@@ -334,13 +360,16 @@ private fun ThirtyThemesTab(
             )
         }
         item {
-            Surface(
-                shape = RoundedCornerShape(metro.tileCornerDp.dp),
-                color = atelier.surface,
-                border = BorderStroke(1.dp, atelier.hairline),
-                modifier = Modifier.fillMaxWidth()
+            val activeAccent = if (atelier.accent == Color.Unspecified) LiquidGlassDefaults.SignatureCobalt else atelier.accent
+            LiquidGlassSurface(
+                tier = LiquidGlassTier.CARD,
+                shape = RoundedCornerShape(metro.tileCornerDp.coerceAtLeast(18).dp),
+                isDark = atelier.isDark,
+                accentColor = activeAccent,
+                modifier = Modifier.fillMaxWidth(),
+                contentPadding = PaddingValues(14.dp)
             ) {
-                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -350,7 +379,7 @@ private fun ThirtyThemesTab(
                             Icon(
                                 if (profile.darkMode) Icons.Default.DarkMode else Icons.Default.LightMode,
                                 contentDescription = null,
-                                tint = atelier.accent
+                                tint = activeAccent
                             )
                             Spacer(Modifier.width(8.dp))
                             Column {
@@ -407,26 +436,16 @@ private fun ThirtyThemesTab(
                             )
                         }
                     }
-                    Surface(
+                    LiquidGlassPillButton(
+                        text = "Глобальный редактор цветов",
                         onClick = onOpenThemeEditor,
-                        shape = RoundedCornerShape(metro.tileCornerDp.dp),
-                        color = atelier.primary,
+                        primary = true,
+                        icon = Icons.Default.Tune,
+                        height = 50.dp,
+                        accentColor = activeAccent,
+                        isDark = atelier.isDark,
                         modifier = Modifier.fillMaxWidth().testTag("themes_open_color_editor")
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-                            horizontalArrangement = Arrangement.Center,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(Icons.Default.Tune, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text(
-                                "Открыть глобальный редактор цветов (Primary & Accent)",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = Color.White
-                            )
-                        }
-                    }
+                    )
                 }
             }
         }
@@ -679,13 +698,18 @@ private fun InlineThemeCustomizerPanel(
     val mixedHex = colorToHex(mixedColor)
     val bgSwatches = if (profile.darkMode) ThemeCatalog.backgroundSwatchesDark else ThemeCatalog.backgroundSwatchesLight
 
-    Surface(
-        shape = RoundedCornerShape(metro.tileCornerDp.coerceAtLeast(2).dp),
-        color = atelier.background,
-        border = BorderStroke(1.2.dp, atelier.accent),
-        modifier = Modifier.fillMaxWidth().testTag("inline_theme_customizer_${theme.number}")
+    val activeAccent = if (atelier.accent == Color.Unspecified) LiquidGlassDefaults.SignatureCobalt else atelier.accent
+
+    LiquidGlassSurface(
+        tier = LiquidGlassTier.ELEVATED,
+        shape = RoundedCornerShape(metro.tileCornerDp.coerceAtLeast(16).dp),
+        isDark = atelier.isDark,
+        accentColor = activeAccent,
+        highlighted = true,
+        modifier = Modifier.fillMaxWidth().testTag("inline_theme_customizer_${theme.number}"),
+        contentPadding = PaddingValues(14.dp)
     ) {
-        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -970,13 +994,16 @@ private fun ThemeAndWallpaperEditorTab(
         }
 
         item {
-            Surface(
-                shape = RoundedCornerShape(cornerDp.dp),
-                color = atelier.surface,
-                border = BorderStroke(1.dp, atelier.hairline),
-                modifier = Modifier.fillMaxWidth()
+            val activeAccent = if (atelier.accent == Color.Unspecified) LiquidGlassDefaults.SignatureCobalt else atelier.accent
+            LiquidGlassSurface(
+                tier = LiquidGlassTier.CARD,
+                shape = RoundedCornerShape(cornerDp.coerceAtLeast(18).dp),
+                isDark = atelier.isDark,
+                accentColor = activeAccent,
+                modifier = Modifier.fillMaxWidth(),
+                contentPadding = PaddingValues(16.dp)
             ) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("Конструктор своей темы", style = MaterialTheme.typography.titleLarge, color = atelier.ink)
                     Text(
                         "Задайте цвета вручную, чтобы сохранить собственный набор как отдельную тему в облаке",
@@ -1007,7 +1034,8 @@ private fun ThemeAndWallpaperEditorTab(
                         Text("Тёмный вариант по умолчанию", color = atelier.ink)
                         Switch(checked = darkMode, onCheckedChange = { darkMode = it })
                     }
-                    Surface(
+                    LiquidGlassPillButton(
+                        text = "Сохранить тему в облаке",
                         onClick = {
                             val newTheme = CustomTheme(
                                 name = themeName,
@@ -1024,18 +1052,14 @@ private fun ThemeAndWallpaperEditorTab(
                             )
                             onSaveCustomTheme(newTheme)
                         },
-                        shape = RoundedCornerShape(cornerDp.dp),
-                        color = Color.Transparent,
+                        primary = true,
+                        height = 50.dp,
+                        accentColor = activeAccent,
+                        isDark = atelier.isDark,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(cornerDp.dp))
-                            .background(lumiaGradientBrush(atelier.accent))
                             .testTag("save_custom_theme_button")
-                    ) {
-                        Box(modifier = Modifier.padding(vertical = 13.dp), contentAlignment = Alignment.Center) {
-                            Text("Сохранить тему в облаке", color = Color.White, style = MaterialTheme.typography.titleSmall)
-                        }
-                    }
+                    )
                 }
             }
         }
@@ -1104,59 +1128,56 @@ private fun CrossPlatformThemeTab(
             )
         }
         item {
+            val activeAccent = if (atelier.accent == Color.Unspecified) LiquidGlassDefaults.SignatureCobalt else atelier.accent
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                    Surface(
+                    LiquidGlassPillButton(
+                        text = "Копировать",
                         onClick = { onCopyJson(json) },
-                        shape = RoundedCornerShape(cornerDp.dp),
-                        color = Color.Transparent,
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(cornerDp.dp))
-                            .background(lumiaGradientBrush(atelier.accent))
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(vertical = 12.dp),
-                            horizontalArrangement = Arrangement.Center,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(Icons.Default.ContentCopy, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Копировать код", color = Color.White, style = MaterialTheme.typography.labelLarge)
-                        }
-                    }
-                    OutlinedButton(
-                        onClick = { onShareJson(json) },
-                        shape = RoundedCornerShape(cornerDp.dp),
+                        primary = true,
+                        icon = Icons.Default.ContentCopy,
+                        height = 48.dp,
+                        accentColor = activeAccent,
+                        isDark = atelier.isDark,
                         modifier = Modifier.weight(1f)
-                    ) {
-                        Icon(Icons.Default.Share, contentDescription = null)
-                        Spacer(Modifier.width(6.dp))
-                        Text("Отправить")
-                    }
+                    )
+                    LiquidGlassPillButton(
+                        text = "Отправить",
+                        onClick = { onShareJson(json) },
+                        primary = false,
+                        icon = Icons.Default.Share,
+                        height = 48.dp,
+                        accentColor = activeAccent,
+                        isDark = atelier.isDark,
+                        modifier = Modifier.weight(1f)
+                    )
                 }
-                Button(
+                LiquidGlassPillButton(
+                    text = "Импортировать QR-тему",
                     onClick = onOpenQrScanner,
-                    shape = RoundedCornerShape(cornerDp.dp),
+                    primary = true,
+                    icon = Icons.Default.QrCodeScanner,
+                    height = 50.dp,
+                    accentColor = activeAccent,
+                    isDark = atelier.isDark,
                     modifier = Modifier.fillMaxWidth().testTag("cross_platform_scan_qr_button")
-                ) {
-                    Icon(Icons.Default.QrCodeScanner, contentDescription = null)
-                    Spacer(Modifier.width(8.dp))
-                    Text("Импортировать QR-тему (Камера / Фото / Код)")
-                }
+                )
             }
         }
         item {
-            Surface(
-                shape = RoundedCornerShape(cornerDp.dp),
-                color = atelier.surface,
-                border = BorderStroke(1.dp, atelier.primary.copy(alpha = 0.5f)),
-                modifier = Modifier.fillMaxWidth().testTag("theme_qr_preset_card")
+            val activeAccent = if (atelier.accent == Color.Unspecified) LiquidGlassDefaults.SignatureCobalt else atelier.accent
+            LiquidGlassSurface(
+                tier = LiquidGlassTier.ELEVATED,
+                shape = RoundedCornerShape(cornerDp.coerceAtLeast(18).dp),
+                isDark = atelier.isDark,
+                accentColor = activeAccent,
+                modifier = Modifier.fillMaxWidth().testTag("theme_qr_preset_card"),
+                contentPadding = PaddingValues(16.dp)
             ) {
                 Column(
-                    modifier = Modifier.padding(16.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
                         text = "Живой QR-пресет темы",
@@ -1179,17 +1200,19 @@ private fun CrossPlatformThemeTab(
             }
         }
         item {
-            Surface(
-                shape = RoundedCornerShape(cornerDp.dp),
-                color = atelier.surface,
-                border = BorderStroke(1.dp, atelier.hairline),
-                modifier = Modifier.fillMaxWidth()
+            val activeAccent = if (atelier.accent == Color.Unspecified) LiquidGlassDefaults.SignatureCobalt else atelier.accent
+            LiquidGlassSurface(
+                tier = LiquidGlassTier.SUBTLE,
+                shape = RoundedCornerShape(cornerDp.coerceAtLeast(16).dp),
+                isDark = atelier.isDark,
+                accentColor = activeAccent,
+                modifier = Modifier.fillMaxWidth(),
+                contentPadding = PaddingValues(14.dp)
             ) {
                 Text(
                     text = json,
                     style = MaterialTheme.typography.labelSmall,
-                    color = atelier.ink,
-                    modifier = Modifier.padding(14.dp)
+                    color = atelier.ink
                 )
             }
         }

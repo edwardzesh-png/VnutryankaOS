@@ -1,12 +1,12 @@
 package com.example.ui.studio
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Login
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.CloudDone
@@ -30,16 +31,12 @@ import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.Wifi
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -52,15 +49,21 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
 import com.example.data.local.LocalCachedSettings
 import com.example.data.model.CloudBackup
 import com.example.data.model.LauncherProfile
 import com.example.data.model.ThemeCatalog
 import com.example.data.model.UiState
+import com.example.ui.theme.LiquidGlassDefaults
+import com.example.ui.theme.LiquidGlassPillButton
+import com.example.ui.theme.LiquidGlassSurface
+import com.example.ui.theme.LiquidGlassTier
 import com.example.ui.theme.LocalAtelierColors
 import com.google.firebase.Firebase
 import com.google.firebase.auth.auth
@@ -69,8 +72,9 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * Full Cloud Synchronization Dashboard rendered inside Settings (WinSettingsCategory.BACKUP).
- * Allows users to toggle backup states, create cloud snapshots, and view Firestore sync history.
+ * Liquid Glass Cloud Synchronization Dashboard inside Settings (WinSettingsCategory.BACKUP).
+ * Allows users to toggle backup states, create cloud snapshots, view Firestore sync history,
+ * or switch from Local Offline Mode into Google Cloud Sync.
  */
 @Composable
 fun CloudSyncDashboardContent(
@@ -93,6 +97,8 @@ fun CloudSyncDashboardContent(
     onNotify: (String) -> Unit
 ) {
     val atelier = LocalAtelierColors.current
+    val isDark = atelier.isDark
+    val accent = LiquidGlassDefaults.SignatureCobalt
     val currentUser = Firebase.auth.currentUser
     var showCreateDialog by remember { mutableStateOf(false) }
     var restoreTargetBackup by remember { mutableStateOf<CloudBackup?>(null) }
@@ -112,17 +118,17 @@ fun CloudSyncDashboardContent(
             .testTag("cloud_sync_dashboard_content"),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        // 1. Connection & Account Status Card
-        Surface(
-            shape = RoundedCornerShape(16.dp),
-            color = atelier.surface,
-            border = BorderStroke(1.dp, atelier.hairline),
-            modifier = Modifier.fillMaxWidth().testTag("sync_status_card")
+        // 1. Elevated Optical Status Card
+        LiquidGlassSurface(
+            tier = LiquidGlassTier.ELEVATED,
+            shape = RoundedCornerShape(22.dp),
+            isDark = isDark,
+            accentColor = accent,
+            highlighted = !isLocalPreview,
+            modifier = Modifier.fillMaxWidth().testTag("sync_status_card"),
+            contentPadding = PaddingValues(16.dp)
         ) {
-            Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -130,120 +136,127 @@ fun CloudSyncDashboardContent(
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.weight(1f)
                     ) {
-                        Surface(
-                            shape = CircleShape,
-                            color = if (!isLocalPreview) Color(0xFF10B981).copy(alpha = 0.16f) else atelier.accent.copy(alpha = 0.16f),
-                            border = BorderStroke(1.dp, if (!isLocalPreview) Color(0xFF10B981) else atelier.accent),
-                            modifier = Modifier.size(46.dp)
+                        val badgeAccent = if (!isLocalPreview) Color(0xFF10B981) else accent
+                        Box(
+                            modifier = Modifier
+                                .size(46.dp)
+                                .clip(CircleShape)
+                                .background(badgeAccent.copy(alpha = 0.16f))
+                                .border(BorderStroke(1.dp, badgeAccent.copy(alpha = 0.55f)), CircleShape),
+                            contentAlignment = Alignment.Center
                         ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = if (!isLocalPreview) Icons.Default.CloudDone else Icons.Default.Cloud,
-                                    contentDescription = null,
-                                    tint = if (!isLocalPreview) Color(0xFF10B981) else atelier.accent,
-                                    modifier = Modifier.size(24.dp)
-                                )
-                            }
+                            Icon(
+                                imageVector = if (!isLocalPreview) Icons.Default.CloudDone else Icons.Default.Cloud,
+                                contentDescription = null,
+                                tint = badgeAccent,
+                                modifier = Modifier.size(24.dp)
+                            )
                         }
                         Column {
                             Text(
-                                text = if (!isLocalPreview) (currentUser?.displayName ?: "Google Аккаунт") else "Гостевой режим",
+                                text = if (!isLocalPreview) (currentUser?.displayName ?: "Google Аккаунт") else "Автономный режим (офлайн)",
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = atelier.ink
                             )
                             Text(
-                                text = if (!isLocalPreview) (currentUser?.email ?: "Подключено к Firestore") else "Данные сохраняются локально",
+                                text = if (!isLocalPreview) (currentUser?.email ?: "Подключено к Firestore") else "Данные и настройки хранятся только локально",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = if (!isLocalPreview) Color(0xFF10B981) else atelier.ink.copy(alpha = 0.7f)
+                                color = if (!isLocalPreview) Color(0xFF10B981) else atelier.ink.copy(alpha = 0.72f)
                             )
                         }
                     }
 
-                    Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = if (!isLocalPreview) Color(0xFF10B981).copy(alpha = 0.12f) else Color(0xFFF59E0B).copy(alpha = 0.12f),
-                        border = BorderStroke(1.dp, if (!isLocalPreview) Color(0xFF10B981).copy(alpha = 0.4f) else Color(0xFFF59E0B).copy(alpha = 0.4f))
+                    val pillAccent = if (!isLocalPreview) Color(0xFF10B981) else Color(0xFFF59E0B)
+                    Box(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(pillAccent.copy(alpha = 0.14f))
+                            .border(BorderStroke(0.9.dp, pillAccent.copy(alpha = 0.45f)), CircleShape)
+                            .padding(horizontal = 10.dp, vertical = 4.dp)
                     ) {
                         Text(
-                            text = if (!isLocalPreview) "Firestore Sync" else "Превью",
+                            text = if (!isLocalPreview) "Firestore Sync" else "Локально",
                             style = MaterialTheme.typography.labelSmall,
-                            color = if (!isLocalPreview) Color(0xFF10B981) else Color(0xFFF59E0B),
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                            color = pillAccent,
+                            fontWeight = FontWeight.Bold
                         )
                     }
+                }
+
+                Column {
+                    Text(
+                        text = "Последняя синхронизация:",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = atelier.ink.copy(alpha = 0.65f)
+                    )
+                    Text(
+                        text = lastSyncFormatted,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = atelier.ink
+                    )
                 }
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Column {
-                        Text(
-                            text = "Последняя синхронизация:",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = atelier.ink.copy(alpha = 0.65f)
-                        )
-                        Text(
-                            text = lastSyncFormatted,
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = atelier.ink
-                        )
-                    }
+                    LiquidGlassPillButton(
+                        text = "Синхронизировать",
+                        icon = Icons.Default.Refresh,
+                        primary = false,
+                        height = 48.dp,
+                        accentColor = accent,
+                        isDark = isDark,
+                        onClick = {
+                            val autoLabel = "Синхронизация · ${SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())}"
+                            onCreateBackup(autoLabel)
+                            onNotify(if (isLocalPreview) "Локальный снимок обновлён" else "Синхронизация с Firestore запущена")
+                        },
+                        modifier = Modifier.weight(1f).testTag("sync_now_button")
+                    )
 
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(
-                            onClick = {
-                                val autoLabel = "Синхронизация · ${SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())}"
-                                onCreateBackup(autoLabel)
-                                onNotify("Синхронизация с Firestore запущена")
-                            },
-                            modifier = Modifier.testTag("sync_now_button")
-                        ) {
-                            Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text("Синхронизировать")
-                        }
-
-                        Button(
-                            onClick = { showCreateDialog = true },
-                            modifier = Modifier.testTag("create_backup_modal_button")
-                        ) {
-                            Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text("Новый снимок")
-                        }
-                    }
+                    LiquidGlassPillButton(
+                        text = "Новый снимок",
+                        icon = Icons.Default.Add,
+                        primary = true,
+                        height = 48.dp,
+                        accentColor = accent,
+                        isDark = isDark,
+                        onClick = { showCreateDialog = true },
+                        modifier = Modifier.weight(1f).testTag("create_backup_modal_button")
+                    )
                 }
 
                 if (isLocalPreview) {
-                    Button(
+                    LiquidGlassPillButton(
+                        text = "Войти через Google (включить облако)",
+                        icon = Icons.AutoMirrored.Rounded.Login,
+                        primary = true,
+                        height = 50.dp,
+                        accentColor = accent,
+                        isDark = isDark,
                         onClick = onSwitchToGoogleSignIn,
-                        colors = ButtonDefaults.buttonColors(containerColor = atelier.accent),
                         modifier = Modifier.fillMaxWidth().testTag("sync_google_signin_prompt")
-                    ) {
-                        Text("Войти через Google для включения облачной истории")
-                    }
+                    )
                 }
             }
         }
 
         // 2. Backup State Toggles Card
-        Surface(
-            shape = RoundedCornerShape(16.dp),
-            color = atelier.surface,
-            border = BorderStroke(1.dp, atelier.hairline),
-            modifier = Modifier.fillMaxWidth().testTag("sync_toggles_card")
+        LiquidGlassSurface(
+            tier = LiquidGlassTier.CARD,
+            shape = RoundedCornerShape(20.dp),
+            isDark = isDark,
+            accentColor = accent,
+            modifier = Modifier.fillMaxWidth().testTag("sync_toggles_card"),
+            contentPadding = PaddingValues(16.dp)
         ) {
-            Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
                     text = "Параметры резервного копирования",
                     style = MaterialTheme.typography.titleMedium,
@@ -304,30 +317,29 @@ fun CloudSyncDashboardContent(
         }
 
         // 3. Firestore Sync History Card
-        Surface(
-            shape = RoundedCornerShape(16.dp),
-            color = atelier.surface,
-            border = BorderStroke(1.dp, atelier.hairline),
-            modifier = Modifier.fillMaxWidth().testTag("sync_history_card")
+        LiquidGlassSurface(
+            tier = LiquidGlassTier.CARD,
+            shape = RoundedCornerShape(20.dp),
+            isDark = isDark,
+            accentColor = accent,
+            modifier = Modifier.fillMaxWidth().testTag("sync_history_card"),
+            contentPadding = PaddingValues(16.dp)
         ) {
-            Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column {
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "История синхронизации Firestore",
+                            text = if (isLocalPreview) "Локальные снимки" else "История синхронизации Firestore",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             color = atelier.ink
                         )
                         val countText = when (backupsState) {
-                            is UiState.Success -> "Снимков в облаке: ${backupsState.data.size}"
+                            is UiState.Success -> "Сохранено снимков: ${backupsState.data.size}"
                             is UiState.Loading -> "Загрузка снимков..."
                             is UiState.Error -> "Ошибка чтения снимков"
                         }
@@ -352,52 +364,57 @@ fun CloudSyncDashboardContent(
                             modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
                             contentAlignment = Alignment.Center
                         ) {
-                            CircularProgressIndicator(modifier = Modifier.size(32.dp))
+                            CircularProgressIndicator(modifier = Modifier.size(32.dp), color = accent)
                         }
                     }
 
                     is UiState.Error -> {
-                        Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = MaterialTheme.colorScheme.errorContainer,
-                            modifier = Modifier.fillMaxWidth()
+                        LiquidGlassSurface(
+                            tier = LiquidGlassTier.SUBTLE,
+                            shape = RoundedCornerShape(14.dp),
+                            isDark = isDark,
+                            accentColor = Color(0xFFEF4444),
+                            highlighted = true,
+                            modifier = Modifier.fillMaxWidth(),
+                            contentPadding = PaddingValues(12.dp)
                         ) {
                             Text(
                                 text = "Не удалось загрузить историю синхронизации: ${backupsState.message}",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onErrorContainer,
-                                modifier = Modifier.padding(12.dp)
+                                color = if (isDark) Color(0xFFFCA5A5) else Color(0xFFB91C1C)
                             )
                         }
                     }
 
                     is UiState.Success -> {
                         if (backupsState.data.isEmpty()) {
-                            Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = atelier.background,
-                                border = BorderStroke(1.dp, atelier.hairline),
-                                modifier = Modifier.fillMaxWidth().testTag("sync_history_empty")
+                            LiquidGlassSurface(
+                                tier = LiquidGlassTier.SUBTLE,
+                                shape = RoundedCornerShape(16.dp),
+                                isDark = isDark,
+                                accentColor = accent,
+                                modifier = Modifier.fillMaxWidth().testTag("sync_history_empty"),
+                                contentPadding = PaddingValues(20.dp)
                             ) {
                                 Column(
-                                    modifier = Modifier.padding(20.dp),
+                                    modifier = Modifier.fillMaxWidth(),
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     verticalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.CloudQueue,
                                         contentDescription = null,
-                                        tint = atelier.ink.copy(alpha = 0.45f),
+                                        tint = atelier.ink.copy(alpha = 0.55f),
                                         modifier = Modifier.size(36.dp)
                                     )
                                     Text(
-                                        text = "В облаке пока нет сохранённых снимков",
+                                        text = "Сохранённых снимков пока нет",
                                         style = MaterialTheme.typography.bodyMedium,
                                         fontWeight = FontWeight.SemiBold,
                                         color = atelier.ink
                                     )
                                     Text(
-                                        text = "Создайте первую резервную копию сейчас, чтобы сохранить текущую тему и макет стола.",
+                                        text = "Создайте первую резервную копию сейчас, чтобы зафиксировать тему и макет стола.",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = atelier.ink.copy(alpha = 0.65f)
                                     )
@@ -420,13 +437,23 @@ fun CloudSyncDashboardContent(
         }
     }
 
-    // Modal Dialog: Create new backup
     if (showCreateDialog) {
-        AlertDialog(
-            onDismissRequest = { showCreateDialog = false },
-            title = { Text("Создать снимок в Firestore", color = atelier.ink) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Dialog(onDismissRequest = { showCreateDialog = false }) {
+            LiquidGlassSurface(
+                tier = LiquidGlassTier.FLOATING,
+                shape = RoundedCornerShape(24.dp),
+                isDark = isDark,
+                accentColor = accent,
+                modifier = Modifier.fillMaxWidth(),
+                contentPadding = PaddingValues(18.dp)
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = if (isLocalPreview) "Создать локальный снимок" else "Создать снимок в Firestore",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = atelier.ink
+                    )
                     Text(
                         text = "Укажите название снимка (текущая тема, макет и папки будут сохранены):",
                         style = MaterialTheme.typography.bodySmall,
@@ -437,68 +464,89 @@ fun CloudSyncDashboardContent(
                         onValueChange = { backupLabelDraft = it },
                         label = { Text("Название копии") },
                         singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
                         modifier = Modifier.fillMaxWidth().testTag("backup_label_input")
                     )
-                }
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        onCreateBackup(backupLabelDraft.ifBlank { "Снимок ${profile.activeThemeId}" })
-                        showCreateDialog = false
-                    },
-                    modifier = Modifier.testTag("confirm_create_backup_btn")
-                ) {
-                    Text("Создать")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showCreateDialog = false }) {
-                    Text("Отмена")
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        TextButton(onClick = { showCreateDialog = false }) {
+                            Text("Отмена")
+                        }
+                        LiquidGlassPillButton(
+                            text = "Создать",
+                            primary = true,
+                            height = 48.dp,
+                            accentColor = accent,
+                            isDark = isDark,
+                            onClick = {
+                                onCreateBackup(backupLabelDraft.ifBlank { "Снимок ${profile.activeThemeId}" })
+                                showCreateDialog = false
+                            },
+                            modifier = Modifier.weight(1f).testTag("confirm_create_backup_btn")
+                        )
+                    }
                 }
             }
-        )
+        }
     }
 
-    // Modal Dialog: Restore backup confirmation
     restoreTargetBackup?.let { target ->
-        AlertDialog(
-            onDismissRequest = { restoreTargetBackup = null },
-            title = { Text("Восстановить снимок?", color = atelier.ink) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Dialog(onDismissRequest = { restoreTargetBackup = null }) {
+            LiquidGlassSurface(
+                tier = LiquidGlassTier.FLOATING,
+                shape = RoundedCornerShape(24.dp),
+                isDark = isDark,
+                accentColor = accent,
+                modifier = Modifier.fillMaxWidth(),
+                contentPadding = PaddingValues(18.dp)
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = "Восстановить снимок?",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = atelier.ink
+                    )
                     Text("Снимок: «${target.label}»", fontWeight = FontWeight.Bold, color = atelier.ink)
                     Text(
                         text = "Текущие настройки темы, сетки и экрана будут заменены состоянием из этой копии.",
                         style = MaterialTheme.typography.bodySmall,
                         color = atelier.ink.copy(alpha = 0.8f)
                     )
-                }
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        onRestoreBackup(target)
-                        restoreTargetBackup = null
-                        onNotify("Снимок «${target.label}» восстановлен")
-                    },
-                    modifier = Modifier.testTag("confirm_restore_backup_btn")
-                ) {
-                    Text("Восстановить")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { restoreTargetBackup = null }) {
-                    Text("Отмена")
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        TextButton(onClick = { restoreTargetBackup = null }) {
+                            Text("Отмена")
+                        }
+                        LiquidGlassPillButton(
+                            text = "Восстановить",
+                            primary = true,
+                            height = 48.dp,
+                            accentColor = accent,
+                            isDark = isDark,
+                            onClick = {
+                                onRestoreBackup(target)
+                                restoreTargetBackup = null
+                                onNotify("Снимок «${target.label}» восстановлен")
+                            },
+                            modifier = Modifier.weight(1f).testTag("confirm_restore_backup_btn")
+                        )
+                    }
                 }
             }
-        )
+        }
     }
 }
 
 @Composable
 private fun SyncToggleRow(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    icon: ImageVector,
     title: String,
     subtitle: String,
     checked: Boolean,
@@ -506,47 +554,54 @@ private fun SyncToggleRow(
     onCheckedChange: (Boolean) -> Unit
 ) {
     val atelier = LocalAtelierColors.current
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
-            .background(atelier.background.copy(alpha = 0.5f))
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
+    LiquidGlassSurface(
+        tier = LiquidGlassTier.SUBTLE,
+        shape = RoundedCornerShape(14.dp),
+        isDark = atelier.isDark,
+        accentColor = LiquidGlassDefaults.SignatureCobalt,
+        highlighted = checked,
+        onClick = { onCheckedChange(!checked) },
+        modifier = Modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
     ) {
         Row(
+            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            modifier = Modifier.weight(1f)
+            horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = atelier.accent,
-                modifier = Modifier.size(22.dp)
-            )
-            Column {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = atelier.ink
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.weight(1f)
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = LiquidGlassDefaults.SignatureCobalt,
+                    modifier = Modifier.size(22.dp)
                 )
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = atelier.ink.copy(alpha = 0.65f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                Column {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = atelier.ink
+                    )
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = atelier.ink.copy(alpha = 0.65f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
+            Switch(
+                checked = checked,
+                onCheckedChange = onCheckedChange,
+                modifier = Modifier.testTag(tag)
+            )
         }
-        Switch(
-            checked = checked,
-            onCheckedChange = onCheckedChange,
-            modifier = Modifier.testTag(tag)
-        )
     }
 }
 
@@ -564,18 +619,17 @@ private fun SyncHistoryEntryCard(
         } else "Только что"
     }
 
-    Surface(
-        shape = RoundedCornerShape(12.dp),
-        color = atelier.background,
-        border = BorderStroke(1.dp, atelier.hairline),
+    LiquidGlassSurface(
+        tier = LiquidGlassTier.SUBTLE,
+        shape = RoundedCornerShape(16.dp),
+        isDark = atelier.isDark,
+        accentColor = LiquidGlassDefaults.SignatureCobalt,
         modifier = Modifier
             .fillMaxWidth()
-            .testTag("sync_backup_item_${backup.id}")
+            .testTag("sync_backup_item_${backup.id}"),
+        contentPadding = PaddingValues(12.dp)
     ) {
-        Column(
-            modifier = Modifier.padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -620,7 +674,7 @@ private fun SyncHistoryEntryCard(
 
                     IconButton(
                         onClick = onDelete,
-                        modifier = Modifier.size(38.dp).testTag("delete_btn_${backup.id}")
+                        modifier = Modifier.size(48.dp).testTag("delete_btn_${backup.id}")
                     ) {
                         Icon(
                             imageVector = Icons.Default.Delete,

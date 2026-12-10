@@ -16,13 +16,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -81,6 +81,12 @@ import com.example.data.model.MaskShape
 import com.example.data.model.parseHexColor
 import com.example.ui.launcher.MetroOptionTileChip
 import com.example.ui.launcher.lumiaGradientBrush
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.text.style.TextOverflow
+import com.example.ui.theme.LiquidGlassIconBadge
+import com.example.ui.theme.LiquidGlassPillButton
+import com.example.ui.theme.LiquidGlassSurface
+import com.example.ui.theme.LiquidGlassTier
 import com.example.ui.theme.LocalAtelierColors
 import com.example.viewmodel.PhotoEditorViewModel
 
@@ -146,16 +152,15 @@ fun PhotoEditorScreen(
     }
 
     Scaffold(
-        containerColor = atelier.background
+        containerColor = Color.Transparent,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0)
     ) { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .statusBarsPadding()
-                .navigationBarsPadding()
         ) {
-            // Metro Header
+            // Liquid Glass Header
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -164,78 +169,59 @@ fun PhotoEditorScreen(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                    Surface(
+                    LiquidGlassIconBadge(
+                        icon = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "Назад",
                         onClick = onBack,
-                        shape = RoundedCornerShape(2.dp),
-                        color = atelier.surface,
-                        border = BorderStroke(1.dp, atelier.ink),
-                        modifier = Modifier.size(42.dp).testTag("photo_back_button")
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Назад", tint = atelier.ink)
-                        }
-                    }
-                    Spacer(Modifier.width(12.dp))
+                        modifier = Modifier.testTag("photo_back_button")
+                    )
+                    Spacer(Modifier.width(10.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text("фотостудия и обои", style = MaterialTheme.typography.titleLarge, color = atelier.ink)
                         Text(
                             "Слои, 7 фильтров, жесты слоёв и обои",
                             style = MaterialTheme.typography.labelSmall,
-                            color = atelier.ink.copy(alpha = 0.68f)
+                            color = atelier.ink.copy(alpha = 0.68f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(
-                        onClick = { viewModel.undo() },
-                        enabled = canUndo,
-                        modifier = Modifier.size(40.dp).testTag("photo_undo_button")
-                    ) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.Undo,
-                            contentDescription = "Отменить",
-                            tint = if (canUndo) atelier.ink else atelier.ink.copy(alpha = 0.28f)
-                        )
-                    }
-                    IconButton(
-                        onClick = { viewModel.redo() },
-                        enabled = canRedo,
-                        modifier = Modifier.size(40.dp).testTag("photo_redo_button")
-                    ) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.Redo,
-                            contentDescription = "Повторить",
-                            tint = if (canRedo) atelier.ink else atelier.ink.copy(alpha = 0.28f)
-                        )
-                    }
-                    IconButton(
+                    LiquidGlassIconBadge(
+                        icon = Icons.AutoMirrored.Filled.Undo,
+                        contentDescription = "Отменить",
+                        onClick = { if (canUndo) viewModel.undo() },
+                        size = 48.dp,
+                        modifier = Modifier.alpha(if (canUndo) 1f else 0.38f).testTag("photo_undo_button")
+                    )
+                    LiquidGlassIconBadge(
+                        icon = Icons.AutoMirrored.Filled.Redo,
+                        contentDescription = "Повторить",
+                        onClick = { if (canRedo) viewModel.redo() },
+                        size = 48.dp,
+                        modifier = Modifier.alpha(if (canRedo) 1f else 0.38f).testTag("photo_redo_button")
+                    )
+                    LiquidGlassIconBadge(
+                        icon = Icons.Default.Apps,
+                        contentDescription = "Редактор иконок",
                         onClick = onOpenIconEditor,
-                        modifier = Modifier.size(40.dp).testTag("photo_open_icon_editor")
-                    ) {
-                        Icon(Icons.Default.Apps, contentDescription = "Редактор иконок", tint = atelier.primary)
-                    }
-                    Surface(
+                        highlighted = true,
+                        size = 48.dp,
+                        modifier = Modifier.testTag("photo_open_icon_editor")
+                    )
+                    LiquidGlassPillButton(
+                        text = "Фото",
+                        icon = Icons.Default.AddPhotoAlternate,
+                        primary = true,
+                        height = 48.dp,
                         onClick = {
                             photoPickerLauncher.launch(
                                 PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
                             )
                         },
-                        shape = RoundedCornerShape(2.dp),
-                        color = Color.Transparent,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(2.dp))
-                            .background(lumiaGradientBrush(atelier.accent))
-                            .testTag("photo_picker_button")
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(Icons.Default.AddPhotoAlternate, contentDescription = "Выбрать фото", tint = Color.White, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text("Фото", style = MaterialTheme.typography.labelSmall, color = Color.White, fontWeight = FontWeight.Bold)
-                        }
-                    }
+                        modifier = Modifier.width(106.dp).testTag("photo_picker_button")
+                    )
                 }
             }
 
@@ -243,11 +229,11 @@ fun PhotoEditorScreen(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(236.dp)
+                    .height(232.dp)
                     .padding(horizontal = 16.dp, vertical = 4.dp)
-                    .clip(RoundedCornerShape(2.dp))
-                    .background(atelier.surface)
-                    .border(1.5.dp, atelier.ink, RoundedCornerShape(2.dp))
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(atelier.surface.copy(alpha = 0.85f))
+                    .border(1.25.dp, atelier.ink.copy(alpha = 0.3f), RoundedCornerShape(18.dp))
                     .onSizeChanged { canvasSize = it }
                     .pointerInput(brushDrawEnabled, canvasSize) {
                         detectDragGestures(
@@ -317,52 +303,65 @@ fun PhotoEditorScreen(
             }
 
             if (exportStatus != null) {
-                Surface(
-                    color = atelier.ink,
+                LiquidGlassSurface(
+                    tier = LiquidGlassTier.ELEVATED,
+                    highlighted = true,
+                    shape = RoundedCornerShape(14.dp),
+                    onClick = { viewModel.clearExportStatus() },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 4.dp)
-                        .clickable { viewModel.clearExportStatus() },
-                    shape = RoundedCornerShape(2.dp)
+                        .padding(horizontal = 16.dp, vertical = 4.dp),
+                    contentPadding = PaddingValues(10.dp)
                 ) {
                     Text(
                         text = exportStatus.orEmpty(),
                         style = MaterialTheme.typography.bodyMedium,
-                        color = atelier.background,
-                        modifier = Modifier.padding(10.dp)
+                        color = atelier.ink
                     )
                 }
             }
 
-            // Metro Pivot Tabs
-            Row(
+            // Liquid Glass Pill Pivot Tabs
+            LiquidGlassSurface(
+                tier = LiquidGlassTier.SUBTLE,
+                shape = CircleShape,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(18.dp)
+                contentPadding = PaddingValues(4.dp)
             ) {
-                listOf(
-                    0 to "слои",
-                    1 to "фильтры",
-                    2 to "маски",
-                    3 to "обои/экспорт"
-                ).forEach { (idx, title) ->
-                    val active = activeTab == idx
-                    Column(
-                        modifier = Modifier.clickable {
-                            activeTab = idx
-                            if (idx != 2) brushDrawEnabled = false
-                        }
-                    ) {
-                        Text(
-                            text = title,
-                            style = MaterialTheme.typography.titleMedium,
-                            color = if (active) atelier.ink else atelier.ink.copy(alpha = 0.35f),
-                            fontWeight = if (active) FontWeight.Bold else FontWeight.Normal
-                        )
-                        if (active) {
-                            Spacer(Modifier.height(2.dp))
-                            Box(Modifier.width(34.dp).height(3.dp).background(atelier.accent))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    listOf(
+                        0 to "Слои",
+                        1 to "Фильтры",
+                        2 to "Маски",
+                        3 to "Экспорт"
+                    ).forEach { (idx, title) ->
+                        val active = activeTab == idx
+                        LiquidGlassSurface(
+                            tier = if (active) LiquidGlassTier.ELEVATED else LiquidGlassTier.SUBTLE,
+                            shape = CircleShape,
+                            highlighted = active,
+                            onClick = {
+                                activeTab = idx
+                                if (idx != 2) brushDrawEnabled = false
+                            },
+                            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 10.dp)
+                        ) {
+                            Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                                Text(
+                                    text = title,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = if (active) atelier.ink else atelier.ink.copy(alpha = 0.62f),
+                                    fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                         }
                     }
                 }
@@ -384,27 +383,27 @@ fun PhotoEditorScreen(
                                     color = atelier.ink.copy(alpha = 0.68f)
                                 )
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    OutlinedButton(
+                                    LiquidGlassPillButton(
+                                        text = "+ Штамп",
+                                        primary = false,
+                                        height = 48.dp,
                                         onClick = { viewModel.addWorkshopStampLayer(context) },
-                                        shape = RoundedCornerShape(2.dp),
                                         modifier = Modifier.weight(1f)
-                                    ) {
-                                        Text("+ Штамп")
-                                    }
-                                    OutlinedButton(
+                                    )
+                                    LiquidGlassPillButton(
+                                        text = "+ Тон",
+                                        primary = false,
+                                        height = 48.dp,
                                         onClick = { viewModel.addColorWashLayer(selectedWashHex) },
-                                        shape = RoundedCornerShape(2.dp),
                                         modifier = Modifier.weight(1f)
-                                    ) {
-                                        Text("+ Тонировка")
-                                    }
-                                    OutlinedButton(
+                                    )
+                                    LiquidGlassPillButton(
+                                        text = "Сцена",
+                                        primary = false,
+                                        height = 48.dp,
                                         onClick = { viewModel.loadDefaultSample(context, useSpotlight = true) },
-                                        shape = RoundedCornerShape(2.dp),
                                         modifier = Modifier.weight(1f)
-                                    ) {
-                                        Text("Сцена")
-                                    }
+                                    )
                                 }
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Text("Оттенок тонировки:", style = MaterialTheme.typography.labelSmall, color = atelier.ink)
@@ -431,22 +430,16 @@ fun PhotoEditorScreen(
                                         onValueChange = { textInput = it },
                                         label = { Text("Надпись поверх фото (текстовый слой)") },
                                         singleLine = true,
-                                        shape = RoundedCornerShape(2.dp),
+                                        shape = RoundedCornerShape(14.dp),
                                         modifier = Modifier.weight(1f)
                                     )
-                                    Surface(
-                                        onClick = { viewModel.addTextInkLayer(textInput, selectedTextHex) },
-                                        shape = RoundedCornerShape(2.dp),
-                                        color = Color.Transparent,
-                                        modifier = Modifier
-                                            .height(52.dp)
-                                            .clip(RoundedCornerShape(2.dp))
-                                            .background(lumiaGradientBrush(atelier.accent))
-                                    ) {
-                                        Box(modifier = Modifier.padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
-                                            Icon(Icons.Default.TextFields, contentDescription = "Добавить текст", tint = Color.White)
-                                        }
-                                    }
+                                    LiquidGlassIconBadge(
+                                        icon = Icons.Default.TextFields,
+                                        contentDescription = "Добавить текст",
+                                        highlighted = true,
+                                        size = 52.dp,
+                                        onClick = { viewModel.addTextInkLayer(textInput, selectedTextHex) }
+                                    )
                                 }
                                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Text("Цвет текста:", style = MaterialTheme.typography.labelSmall, color = atelier.ink)
@@ -470,15 +463,16 @@ fun PhotoEditorScreen(
 
                         items(layers, key = { it.id }) { layer ->
                             val selected = layer.id == selectedLayerId
-                            Surface(
+                            LiquidGlassSurface(
+                                tier = if (selected) LiquidGlassTier.ELEVATED else LiquidGlassTier.CARD,
+                                shape = RoundedCornerShape(16.dp),
+                                highlighted = selected,
                                 onClick = { viewModel.selectLayer(layer.id) },
-                                shape = RoundedCornerShape(2.dp),
-                                color = atelier.surface,
-                                border = BorderStroke(if (selected) 2.dp else 1.dp, if (selected) atelier.accent else atelier.hairline),
-                                modifier = Modifier.fillMaxWidth()
+                                modifier = Modifier.fillMaxWidth(),
+                                contentPadding = PaddingValues(10.dp)
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(10.dp),
+                                    modifier = Modifier.fillMaxWidth(),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
@@ -507,13 +501,13 @@ fun PhotoEditorScreen(
                         val activeLayer = layers.firstOrNull { it.id == selectedLayerId }
                         if (activeLayer != null) {
                             item {
-                                Surface(
-                                    shape = RoundedCornerShape(2.dp),
-                                    color = atelier.surface,
-                                    border = BorderStroke(1.dp, atelier.hairline),
-                                    modifier = Modifier.fillMaxWidth()
+                                LiquidGlassSurface(
+                                    tier = LiquidGlassTier.CARD,
+                                    shape = RoundedCornerShape(18.dp),
+                                    modifier = Modifier.fillMaxWidth(),
+                                    contentPadding = PaddingValues(14.dp)
                                 ) {
-                                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                         Text("Непрозрачность слоя: ${(activeLayer.opacity * 100).toInt()}%", color = atelier.ink, fontWeight = FontWeight.SemiBold)
                                         Slider(
                                             value = activeLayer.opacity,
@@ -532,24 +526,22 @@ fun PhotoEditorScreen(
                                             onValueChange = { viewModel.updateSelectedLayerTransform(rotationDeg = it) }
                                         )
                                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            OutlinedButton(
+                                            LiquidGlassPillButton(
+                                                text = "+90°",
+                                                icon = Icons.Default.RotateRight,
+                                                primary = false,
+                                                height = 48.dp,
                                                 onClick = { viewModel.updateSelectedLayerTransform(rotationDeg = activeLayer.rotationDeg + 90f) },
-                                                shape = RoundedCornerShape(2.dp),
                                                 modifier = Modifier.weight(1f)
-                                            ) {
-                                                Icon(Icons.Default.RotateRight, contentDescription = null, modifier = Modifier.size(16.dp))
-                                                Spacer(Modifier.width(4.dp))
-                                                Text("+90°")
-                                            }
-                                            OutlinedButton(
+                                            )
+                                            LiquidGlassPillButton(
+                                                text = "Отразить",
+                                                icon = Icons.Default.Flip,
+                                                primary = false,
+                                                height = 48.dp,
                                                 onClick = { viewModel.updateSelectedLayerTransform(flipHorizontal = !activeLayer.flipHorizontal) },
-                                                shape = RoundedCornerShape(2.dp),
                                                 modifier = Modifier.weight(1f)
-                                            ) {
-                                                Icon(Icons.Default.Flip, contentDescription = null, modifier = Modifier.size(16.dp))
-                                                Spacer(Modifier.width(4.dp))
-                                                Text("Отразить")
-                                            }
+                                            )
                                         }
                                         Text("Режим наложения", color = atelier.ink, fontWeight = FontWeight.SemiBold)
                                         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -557,7 +549,7 @@ fun PhotoEditorScreen(
                                                 MetroOptionTileChip(
                                                     selected = activeLayer.blendStyle == blend,
                                                     label = blend.label,
-                                                    cornerDp = 2,
+                                                    cornerDp = 12,
                                                     onClick = { viewModel.updateSelectedBlend(blend) }
                                                 )
                                             }
@@ -585,32 +577,33 @@ fun PhotoEditorScreen(
                                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     items(filterPresets) { preset ->
                                         val selected = filterState.presetName == preset.name
-                                        Surface(
+                                        LiquidGlassSurface(
+                                            tier = if (selected) LiquidGlassTier.ELEVATED else LiquidGlassTier.CARD,
+                                            shape = RoundedCornerShape(16.dp),
+                                            highlighted = selected,
                                             onClick = { viewModel.applyFilterPreset(preset.name) },
-                                            shape = RoundedCornerShape(2.dp),
-                                            color = if (selected) atelier.accent else atelier.surface,
-                                            border = BorderStroke(1.dp, if (selected) atelier.accent else atelier.hairline),
-                                            modifier = Modifier.width(134.dp)
+                                            modifier = Modifier.width(138.dp),
+                                            contentPadding = PaddingValues(10.dp)
                                         ) {
-                                            Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                                 Box(
                                                     modifier = Modifier
                                                         .fillMaxWidth()
                                                         .height(22.dp)
-                                                        .clip(RoundedCornerShape(2.dp))
+                                                        .clip(RoundedCornerShape(8.dp))
                                                         .background(lumiaGradientBrush(parseHexColor(preset.swatchHex)))
-                                                        .border(0.8.dp, atelier.ink.copy(alpha = 0.25f), RoundedCornerShape(2.dp))
+                                                        .border(0.8.dp, atelier.ink.copy(alpha = 0.25f), RoundedCornerShape(8.dp))
                                                 )
                                                 Text(
                                                     text = preset.name,
                                                     style = MaterialTheme.typography.labelMedium,
-                                                    color = if (selected) Color.White else atelier.ink,
+                                                    color = atelier.ink,
                                                     fontWeight = FontWeight.Bold
                                                 )
                                                 Text(
                                                     text = preset.hint,
                                                     style = MaterialTheme.typography.labelSmall,
-                                                    color = if (selected) Color.White.copy(alpha = 0.84f) else atelier.ink.copy(alpha = 0.68f),
+                                                    color = atelier.ink.copy(alpha = 0.72f),
                                                     maxLines = 2
                                                 )
                                             }
@@ -670,20 +663,20 @@ fun PhotoEditorScreen(
                             }
                             Spacer(Modifier.height(10.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                OutlinedButton(
+                                LiquidGlassPillButton(
+                                    text = if (brushDrawEnabled) "Выключить кисть" else "Рисовать маску",
+                                    primary = brushDrawEnabled,
+                                    height = 48.dp,
                                     onClick = { brushDrawEnabled = !brushDrawEnabled },
-                                    shape = RoundedCornerShape(2.dp),
                                     modifier = Modifier.weight(1f)
-                                ) {
-                                    Text(if (brushDrawEnabled) "Выключить кисть" else "Рисовать маску")
-                                }
-                                OutlinedButton(
+                                )
+                                LiquidGlassPillButton(
+                                    text = "Сбросить маску",
+                                    primary = false,
+                                    height = 48.dp,
                                     onClick = { viewModel.clearFreehandMask(); brushDrawEnabled = false },
-                                    shape = RoundedCornerShape(2.dp),
                                     modifier = Modifier.weight(1f)
-                                ) {
-                                    Text("Сбросить маску")
-                                }
+                                )
                             }
                         }
                     }
@@ -698,7 +691,11 @@ fun PhotoEditorScreen(
                             )
                             Spacer(Modifier.height(8.dp))
 
-                            Surface(
+                            LiquidGlassPillButton(
+                                text = "Поставить как обои рабочего стола",
+                                icon = Icons.Default.Wallpaper,
+                                primary = true,
+                                height = 52.dp,
                                 onClick = {
                                     viewModel.exportHighResolution(
                                         context = context,
@@ -708,25 +705,10 @@ fun PhotoEditorScreen(
                                         onSavedLocalPath = onApplyAsWallpaper
                                     )
                                 },
-                                shape = RoundedCornerShape(2.dp),
-                                color = Color.Transparent,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(52.dp)
-                                    .clip(RoundedCornerShape(2.dp))
-                                    .background(lumiaGradientBrush(atelier.accent))
                                     .testTag("export_wallpaper_button")
-                            ) {
-                                Row(
-                                    modifier = Modifier.fillMaxSize(),
-                                    horizontalArrangement = Arrangement.Center,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Icon(Icons.Default.Wallpaper, contentDescription = null, tint = Color.White)
-                                    Spacer(Modifier.width(8.dp))
-                                    Text("Поставить как обои рабочего стола", color = Color.White, style = MaterialTheme.typography.titleSmall)
-                                }
-                            }
+                            )
 
                             Spacer(Modifier.height(10.dp))
                             Text("Разрешение итогового файла:", color = atelier.ink)
@@ -735,7 +717,7 @@ fun PhotoEditorScreen(
                                     MetroOptionTileChip(
                                         selected = exportWidth == w,
                                         label = label,
-                                        cornerDp = 2,
+                                        cornerDp = 12,
                                         onClick = { exportWidth = w }
                                     )
                                 }
@@ -743,11 +725,15 @@ fun PhotoEditorScreen(
                             Spacer(Modifier.height(8.dp))
                             Text("Формат файла:", color = atelier.ink)
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                MetroOptionTileChip(selected = exportPng, label = "PNG (без сжатия)", cornerDp = 2, onClick = { exportPng = true })
-                                MetroOptionTileChip(selected = !exportPng, label = "JPEG 95%", cornerDp = 2, onClick = { exportPng = false })
+                                MetroOptionTileChip(selected = exportPng, label = "PNG (без сжатия)", cornerDp = 12, onClick = { exportPng = true })
+                                MetroOptionTileChip(selected = !exportPng, label = "JPEG 95%", cornerDp = 12, onClick = { exportPng = false })
                             }
                             Spacer(Modifier.height(10.dp))
-                            OutlinedButton(
+                            LiquidGlassPillButton(
+                                text = "Сохранить в галерею (${exportWidth}px)",
+                                icon = Icons.Default.Download,
+                                primary = false,
+                                height = 48.dp,
                                 onClick = {
                                     viewModel.exportHighResolution(
                                         context = context,
@@ -756,13 +742,8 @@ fun PhotoEditorScreen(
                                         saveToGallery = true
                                     )
                                 },
-                                shape = RoundedCornerShape(2.dp),
-                                modifier = Modifier.fillMaxWidth().height(48.dp).testTag("export_gallery_button")
-                            ) {
-                                Icon(Icons.Default.Download, contentDescription = null)
-                                Spacer(Modifier.width(8.dp))
-                                Text("Сохранить в галерею (${exportWidth}px)")
-                            }
+                                modifier = Modifier.fillMaxWidth().testTag("export_gallery_button")
+                            )
                         }
                     }
                 }

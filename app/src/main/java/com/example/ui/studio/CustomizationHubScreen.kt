@@ -91,6 +91,13 @@ import com.example.ui.common.ShareApkDialog
 import com.example.ui.launcher.LiveWallpaperCanvas
 import com.example.ui.launcher.lumiaGradientBrush
 import com.example.ui.launcher.resolveComposeIconShape
+import androidx.compose.foundation.layout.WindowInsets
+import com.example.ui.theme.LiquidGlassChip
+import com.example.ui.theme.LiquidGlassDefaults
+import com.example.ui.theme.LiquidGlassIconBadge
+import com.example.ui.theme.LiquidGlassPillButton
+import com.example.ui.theme.LiquidGlassSurface
+import com.example.ui.theme.LiquidGlassTier
 import com.example.ui.theme.LocalAtelierColors
 import com.example.ui.theme.StudioStyleId
 import kotlinx.coroutines.delay
@@ -156,22 +163,23 @@ fun CustomizationHubScreen(
         }
     }
 
+    val activeAccent = if (atelier.accent == Color.Unspecified) LiquidGlassDefaults.SignatureCobalt else atelier.accent
+
     Scaffold(
-        containerColor = atelier.background
+        containerColor = Color.Transparent,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0)
     ) { innerPadding ->
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .statusBarsPadding()
-                .navigationBarsPadding()
         ) {
             val isWide = maxWidth >= 600.dp
             val columns = if (isWide) 4 else 2
             val tileUnitHeight = if (isWide) 136.dp else 132.dp
 
             Column(modifier = Modifier.fillMaxSize()) {
-                // Compact Metro Header with Tooltip-wrapped Action Buttons
+                // Compact Liquid Glass Header with Tooltip-wrapped Action Buttons
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -183,17 +191,15 @@ fun CustomizationHubScreen(
                         tooltipTitle = "На рабочий стол",
                         tooltipText = "Вернуться на главный экран лаунчера с применёнными настройками"
                     ) {
-                        Surface(
+                        LiquidGlassIconBadge(
+                            icon = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "На рабочий стол",
                             onClick = onBackToDesktop,
-                            shape = RoundedCornerShape(corner),
-                            color = atelier.surface,
-                            border = BorderStroke(1.dp, atelier.ink),
-                            modifier = Modifier.size(48.dp).testTag("hub_back_button")
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "На рабочий стол", tint = atelier.ink)
-                            }
-                        }
+                            size = 48.dp,
+                            isDark = atelier.isDark,
+                            accentColor = activeAccent,
+                            modifier = Modifier.testTag("hub_back_button")
+                        )
                     }
 
                     Column(modifier = Modifier.weight(1f)) {
@@ -205,7 +211,7 @@ fun CustomizationHubScreen(
                         Text(
                             text = if (showTooltipPins) "Режим подсказок: нажмите ? на любой плитке" else "Зажмите любую плитку для подсказки",
                             style = MaterialTheme.typography.labelSmall,
-                            color = atelier.accent,
+                            color = activeAccent,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -216,19 +222,22 @@ fun CustomizationHubScreen(
                             tooltipTitle = "Отменить ($undoCount)",
                             tooltipText = "Откатить последнее изменение оформления или макета стола"
                         ) {
-                            Surface(
+                            LiquidGlassSurface(
+                                tier = LiquidGlassTier.ELEVATED,
+                                shape = CircleShape,
+                                isDark = atelier.isDark,
+                                accentColor = activeAccent,
+                                highlighted = true,
                                 onClick = onUndoCustomization,
-                                shape = RoundedCornerShape(corner),
-                                color = atelier.surface,
-                                border = BorderStroke(1.dp, atelier.accent),
-                                modifier = Modifier.height(48.dp).testTag("hub_undo_button")
+                                modifier = Modifier.height(48.dp).testTag("hub_undo_button"),
+                                contentPadding = PaddingValues(horizontal = 12.dp)
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp),
+                                    modifier = Modifier.fillMaxHeight(),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
-                                    Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = "Отмена", tint = atelier.accent, modifier = Modifier.size(18.dp))
+                                    Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = "Отмена", tint = activeAccent, modifier = Modifier.size(18.dp))
                                     Text("$undoCount", style = MaterialTheme.typography.labelLarge, color = atelier.ink)
                                 }
                             }
@@ -239,7 +248,9 @@ fun CustomizationHubScreen(
                         tooltipTitle = "Подсказки для плиток",
                         tooltipText = "Показывает кнопку ? на каждой плитке. Можно также просто зажать любую плитку."
                     ) {
-                        Surface(
+                        LiquidGlassIconBadge(
+                            icon = Icons.Default.HelpOutline,
+                            contentDescription = "Режим подсказок",
                             onClick = {
                                 showTooltipPins = !showTooltipPins
                                 if (showTooltipPins) {
@@ -248,45 +259,28 @@ fun CustomizationHubScreen(
                                     tooltipBanner = null
                                 }
                             },
-                            shape = RoundedCornerShape(corner),
-                            color = if (showTooltipPins) atelier.accent else atelier.surface,
-                            border = BorderStroke(1.dp, if (showTooltipPins) atelier.accent else atelier.ink),
-                            modifier = Modifier.size(48.dp).testTag("hub_tooltip_mode_button")
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = Icons.Default.HelpOutline,
-                                    contentDescription = "Режим подсказок",
-                                    tint = if (showTooltipPins) Color.White else atelier.ink
-                                )
-                            }
-                        }
+                            highlighted = showTooltipPins,
+                            size = 48.dp,
+                            isDark = atelier.isDark,
+                            accentColor = activeAccent,
+                            modifier = Modifier.testTag("hub_tooltip_mode_button")
+                        )
                     }
 
                     MetroButtonTooltipBox(
                         tooltipTitle = "Интерактивный гид",
                         tooltipText = "Открывает пошаговое обучение с тренажёром жестов, папок и плиток"
                     ) {
-                        Surface(
+                        LiquidGlassPillButton(
+                            text = "Гид",
                             onClick = { onNavigate(StudioDestination.GUIDE) },
-                            shape = RoundedCornerShape(corner),
-                            color = Color.Transparent,
-                            border = BorderStroke(1.dp, atelier.accent),
-                            modifier = Modifier
-                                .height(48.dp)
-                                .clip(RoundedCornerShape(corner))
-                                .background(lumiaGradientBrush(atelier.accent))
-                                .testTag("hub_guide_button")
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Icon(Icons.AutoMirrored.Filled.MenuBook, contentDescription = "Гид", tint = Color.White, modifier = Modifier.size(18.dp))
-                                Text("Гид", style = MaterialTheme.typography.labelLarge, color = Color.White)
-                            }
-                        }
+                            primary = true,
+                            icon = Icons.AutoMirrored.Filled.MenuBook,
+                            height = 48.dp,
+                            accentColor = activeAccent,
+                            isDark = atelier.isDark,
+                            modifier = Modifier.width(104.dp).testTag("hub_guide_button")
+                        )
                     }
                 }
 
@@ -454,7 +448,7 @@ fun CustomizationHubScreen(
                     item {
                         HubVisualLiveTile(
                             title = "интерактивный гид",
-                            tooltipText = "Живой учебник по лаунчеру: тренажёр жестов, пример папок, настройка плиток и чек-лист.",
+                            tooltipText = "Живой учебник по лаунчеру 2.0: 4 стиля, 3 макета, редактор темы и виджетов, авто-папки, тренажёр жестов и облачный дашборд.",
                             tileStyle = MetroTileStyle.LUMIA_ACCENT,
                             accent = atelier.accent,
                             corner = corner,
@@ -475,7 +469,7 @@ fun CustomizationHubScreen(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Icon(Icons.AutoMirrored.Filled.MenuBook, contentDescription = null, tint = fg, modifier = Modifier.size(28.dp))
-                                    Text("6 ГЛАВ", style = MaterialTheme.typography.labelSmall, color = fg.copy(alpha = 0.85f), fontWeight = FontWeight.Bold)
+                                    Text("7 ГЛАВ", style = MaterialTheme.typography.labelSmall, color = fg.copy(alpha = 0.85f), fontWeight = FontWeight.Bold)
                                 }
                                 Column {
                                     Text("гид по лаунчеру", style = MaterialTheme.typography.titleSmall, color = fg, fontWeight = FontWeight.Bold)
@@ -1093,15 +1087,16 @@ fun CustomizationHubScreen(
 
                     // 20. HARMONIC ATELIER EFFECTS QUICK TOGGLES
                     item(span = { GridItemSpan(2) }) {
-                        Surface(
-                            shape = RoundedCornerShape(corner),
-                            color = atelier.surface,
-                            border = BorderStroke(1.dp, atelier.hairline),
-                            modifier = Modifier.fillMaxWidth().testTag("hub_harmonic_effects_tile")
+                        LiquidGlassSurface(
+                            tier = LiquidGlassTier.CARD,
+                            shape = RoundedCornerShape(corner.coerceAtLeast(18.dp)),
+                            isDark = atelier.isDark,
+                            accentColor = activeAccent,
+                            modifier = Modifier.fillMaxWidth().testTag("hub_harmonic_effects_tile"),
+                            contentPadding = PaddingValues(14.dp)
                         ) {
                             Column(
-                                modifier = Modifier.padding(14.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
                                 Text(
                                     text = "гармоничные эффекты ателье",
@@ -1110,30 +1105,38 @@ fun CustomizationHubScreen(
                                     fontWeight = FontWeight.Bold
                                 )
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                                    FilterChip(
+                                    LiquidGlassChip(
+                                        label = "Тиснение",
                                         selected = metro.letterpressEnabled,
                                         onClick = { onSetLetterpressEnabled(!metro.letterpressEnabled) },
-                                        label = { Text("Тиснение", maxLines = 1) },
+                                        isDark = atelier.isDark,
+                                        accentColor = activeAccent,
                                         modifier = Modifier.weight(1f).testTag("hub_chip_letterpress")
                                     )
-                                    FilterChip(
+                                    LiquidGlassChip(
+                                        label = "Боковой рельс",
                                         selected = metro.adaptiveRailEnabled,
                                         onClick = { onSetAdaptiveRailEnabled(!metro.adaptiveRailEnabled) },
-                                        label = { Text("Боковой рельс", maxLines = 1) },
+                                        isDark = atelier.isDark,
+                                        accentColor = activeAccent,
                                         modifier = Modifier.weight(1f).testTag("hub_chip_rail")
                                     )
                                 }
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                                    FilterChip(
+                                    LiquidGlassChip(
+                                        label = "Оттенок Monet",
                                         selected = metro.monetTintEnabled,
                                         onClick = { onSetMonetTintEnabled(!metro.monetTintEnabled) },
-                                        label = { Text("Оттенок Monet", maxLines = 1) },
+                                        isDark = atelier.isDark,
+                                        accentColor = activeAccent,
                                         modifier = Modifier.weight(1f).testTag("hub_chip_monet")
                                     )
-                                    FilterChip(
+                                    LiquidGlassChip(
+                                        label = "Штампы стола",
                                         selected = metro.stampsOverlayEnabled,
                                         onClick = { onSetStampsOverlayEnabled(!metro.stampsOverlayEnabled) },
-                                        label = { Text("Штампы стола", maxLines = 1) },
+                                        isDark = atelier.isDark,
+                                        accentColor = activeAccent,
                                         modifier = Modifier.weight(1f).testTag("hub_chip_stamps")
                                     )
                                 }
@@ -1168,7 +1171,7 @@ fun CustomizationHubScreen(
     activeSheetTopic?.let { topic ->
         ModalBottomSheet(
             onDismissRequest = { activeSheetTopic = null },
-            containerColor = atelier.surface
+            containerColor = if (atelier.isDark) Color(0xFF131924).copy(alpha = 0.95f) else Color(0xFFF3F6FA).copy(alpha = 0.97f)
         ) {
             HubTilePickerSheetContent(
                 topic = topic,

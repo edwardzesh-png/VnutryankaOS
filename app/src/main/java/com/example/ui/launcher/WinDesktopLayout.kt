@@ -130,6 +130,8 @@ import com.example.system.MediaSessionBridge
 import com.example.system.SystemIntegrationHelper
 import com.example.ui.common.ShareApkDialog
 import com.example.ui.studio.MetroButtonTooltipBox
+import com.example.ui.theme.LiquidGlassSurface
+import com.example.ui.theme.LiquidGlassTier
 import com.example.ui.theme.LocalAtelierColors
 import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
@@ -260,14 +262,16 @@ fun WinDesktopWorkspace(
                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    // Weather / Studio Hero Card (matching Screenshot 2 & 5)
+                    // Weather / Studio Hero Card (Liquid Glass Elevated)
                     if (!profile.minimalMode) {
                         item {
-                            Surface(
+                            LiquidGlassSurface(
+                                tier = LiquidGlassTier.ELEVATED,
+                                shape = RoundedCornerShape(20.dp),
+                                isDark = true,
+                                accentColor = atelier.accent,
+                                highlighted = showWeatherDetails,
                                 onClick = { showWeatherDetails = !showWeatherDetails },
-                                shape = RoundedCornerShape(18.dp),
-                                color = Color(0xFF12151C).copy(alpha = 0.86f),
-                                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
                                 modifier = Modifier.fillMaxWidth().testTag("win_weather_card")
                             ) {
                                 Box(modifier = Modifier.fillMaxWidth().height(114.dp)) {
@@ -276,7 +280,7 @@ fun WinDesktopWorkspace(
                                         contentDescription = null,
                                         modifier = Modifier.fillMaxSize(),
                                         contentScale = ContentScale.Crop,
-                                        alpha = 0.42f
+                                        alpha = 0.34f
                                     )
                                     Row(
                                         modifier = Modifier.fillMaxSize().padding(16.dp),
@@ -316,7 +320,7 @@ fun WinDesktopWorkspace(
                             WorkshopWidgetSyncBar(
                                 isLocalPreview = isLocalPreview,
                                 widgetCount = customWidgets.size,
-                                cornerDp = 12,
+                                cornerDp = 16,
                                 onAddQuickWidget = onAddQuickWidget,
                                 onOpenWidgetsStudio = { onNavigate(StudioDestination.WIDGETS_EXTENSIONS) },
                                 onSwitchToGoogleSignIn = onSwitchToGoogleSignIn
@@ -326,7 +330,7 @@ fun WinDesktopWorkspace(
                         item {
                             PaletteOfTheDayCard(
                                 presets = metro.savedPalettePresets,
-                                cornerDp = 12,
+                                cornerDp = 16,
                                 monetBadgeText = if (metro.monetTintEnabled) "Monet" else null,
                                 onApplyPreset = onApplySavedPalette,
                                 onSaveCurrentAsPreset = onSavePalettePreset,
@@ -339,14 +343,16 @@ fun WinDesktopWorkspace(
                                 LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                     items(customWidgets, key = { it.id }) { widget ->
                                         val wAccent = parseHexColor(widget.accentHex, atelier.accent)
-                                        Surface(
+                                        LiquidGlassSurface(
+                                            tier = LiquidGlassTier.CARD,
+                                            shape = RoundedCornerShape(16.dp),
+                                            accentColor = wAccent,
+                                            highlighted = true,
                                             onClick = { onEditWidget(widget) },
-                                            shape = RoundedCornerShape(14.dp),
-                                            color = atelier.surface.copy(alpha = 0.94f),
-                                            border = BorderStroke(1.2.dp, wAccent),
-                                            modifier = Modifier.width(210.dp)
+                                            modifier = Modifier.width(210.dp),
+                                            contentPadding = PaddingValues(12.dp)
                                         ) {
-                                            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                                     Text(widget.title, style = MaterialTheme.typography.titleSmall, color = atelier.ink, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                                                     Text(widgetTypeShortRu(widget.widgetType), style = MaterialTheme.typography.labelSmall, color = wAccent)
@@ -423,25 +429,30 @@ fun WinDesktopWorkspace(
                         }
                     }
 
-                    // Search Pill (like Screenshot 5)
+                    // Search Pill (Liquid Glass Elevated)
                     if (!profile.minimalMode) {
                         item {
-                            Surface(
+                            LiquidGlassSurface(
+                                tier = LiquidGlassTier.ELEVATED,
+                                shape = CircleShape,
+                                accentColor = atelier.accent,
                                 onClick = onOpenQuickSearch,
-                                shape = RoundedCornerShape(24.dp),
-                                color = atelier.surface.copy(alpha = 0.94f),
-                                border = BorderStroke(1.dp, atelier.hairline),
-                                modifier = Modifier.fillMaxWidth().testTag("win_desktop_search_pill")
+                                modifier = Modifier.fillMaxWidth().testTag("win_desktop_search_pill"),
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp)
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                                    modifier = Modifier.fillMaxWidth(),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
-                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Row(
+                                        modifier = Modifier.weight(1f),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
                                         Box(
                                             modifier = Modifier
-                                                .size(26.dp)
+                                                .size(28.dp)
                                                 .clip(CircleShape)
                                                 .background(atelier.accent),
                                             contentAlignment = Alignment.Center
@@ -451,21 +462,27 @@ fun WinDesktopWorkspace(
                                         Text(
                                             "Поиск приложений, папок и команд...",
                                             style = MaterialTheme.typography.bodyMedium,
-                                            color = atelier.ink.copy(alpha = 0.65f),
+                                            color = atelier.ink.copy(alpha = 0.72f),
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
                                     }
-                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                                         Icon(Icons.Default.Search, contentDescription = "Поиск", tint = atelier.ink, modifier = Modifier.size(20.dp))
-                                        Icon(
-                                            Icons.Default.Mic,
-                                            contentDescription = "Голосовое управление",
-                                            tint = atelier.accent,
+                                        Box(
                                             modifier = Modifier
-                                                .size(20.dp)
-                                                .clickable { onOpenVoice() }
-                                        )
+                                                .size(32.dp)
+                                                .clip(CircleShape)
+                                                .clickable { onOpenVoice() },
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(
+                                                Icons.Default.Mic,
+                                                contentDescription = "Голосовое управление",
+                                                tint = atelier.accent,
+                                                modifier = Modifier.size(20.dp)
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -897,17 +914,19 @@ private fun WinFloatingFolderWindow(
 ) {
     val folderColor = parseHexColor(folder.colorHex, Color(0xFFEAB308))
     Dialog(onDismissRequest = onDismiss) {
-        Surface(
-            shape = RoundedCornerShape(20.dp),
-            color = Color(0xFF1E222B).copy(alpha = 0.94f),
-            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f)),
-            tonalElevation = 8.dp,
+        LiquidGlassSurface(
+            tier = LiquidGlassTier.FLOATING,
+            shape = RoundedCornerShape(22.dp),
+            isDark = true,
+            accentColor = folderColor,
+            highlighted = true,
             modifier = Modifier
                 .fillMaxWidth()
                 .widthIn(max = 380.dp)
-                .testTag("win_floating_folder_dialog")
+                .testTag("win_floating_folder_dialog"),
+            contentPadding = PaddingValues(16.dp)
         ) {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 // Header matching Screenshot 3 ("Folder Icon + Folder Name + Actions + Close X")
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -1080,14 +1099,16 @@ private fun WinTaskbarBar(
     val timeStr = remember(nowMillis) { SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(nowMillis)) }
     val dateStr = remember(nowMillis) { SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()).format(Date(nowMillis)) }
 
-    Surface(
-        color = taskbarColor,
-        border = BorderStroke(0.5.dp, taskbarInk.copy(alpha = 0.15f)),
-        tonalElevation = 4.dp,
-        modifier = Modifier.fillMaxWidth().height(54.dp).testTag("win_taskbar")
+    LiquidGlassSurface(
+        tier = LiquidGlassTier.FLOATING,
+        shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
+        isDark = taskbarColor.luminance() < 0.45f,
+        accentColor = accentColor,
+        modifier = Modifier.fillMaxWidth().height(58.dp).testTag("win_taskbar"),
+        contentPadding = PaddingValues(horizontal = 8.dp)
     ) {
         Row(
-            modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp),
+            modifier = Modifier.fillMaxSize(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
@@ -1259,18 +1280,18 @@ private fun WinStartMenuOverlay(
         if (query.isBlank()) base else base.filter { it.label.contains(query, ignoreCase = true) }
     }
 
-    Surface(
-        shape = RoundedCornerShape(18.dp),
-        color = atelier.surface.copy(alpha = 0.97f),
-        border = BorderStroke(1.dp, atelier.hairline),
-        shadowElevation = 10.dp,
+    LiquidGlassSurface(
+        tier = LiquidGlassTier.FLOATING,
+        shape = RoundedCornerShape(22.dp),
+        accentColor = atelier.accent,
         modifier = Modifier
             .fillMaxWidth()
             .widthIn(max = 420.dp)
             .height(470.dp)
-            .testTag("win_start_menu")
+            .testTag("win_start_menu"),
+        contentPadding = PaddingValues(14.dp)
     ) {
-        Column(modifier = Modifier.fillMaxSize().padding(14.dp)) {
+        Column(modifier = Modifier.fillMaxSize()) {
             OutlinedTextField(
                 value = query,
                 onValueChange = onQueryChange,
@@ -1470,17 +1491,17 @@ private fun WinCalendarFlyout(
         displayCal.get(Calendar.MONTH) == todayCal.get(Calendar.MONTH)
     val todayDay = todayCal.get(Calendar.DAY_OF_MONTH)
 
-    Surface(
-        shape = RoundedCornerShape(18.dp),
-        color = atelier.surface.copy(alpha = 0.98f),
-        border = BorderStroke(1.dp, atelier.hairline),
-        shadowElevation = 10.dp,
+    LiquidGlassSurface(
+        tier = LiquidGlassTier.FLOATING,
+        shape = RoundedCornerShape(22.dp),
+        accentColor = atelier.accent,
         modifier = Modifier
             .widthIn(max = 330.dp)
             .fillMaxWidth()
-            .testTag("win_calendar_flyout")
+            .testTag("win_calendar_flyout"),
+        contentPadding = PaddingValues(18.dp)
     ) {
-        Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,

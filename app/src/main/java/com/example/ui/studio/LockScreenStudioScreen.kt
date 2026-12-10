@@ -13,13 +13,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -68,6 +68,10 @@ import com.example.data.model.LockNotificationItem
 import com.example.data.model.LockScreenCatalog
 import com.example.ui.common.VnutryankaAuthorSignature
 import com.example.ui.launcher.lumiaGradientBrush
+import com.example.ui.theme.LiquidGlassIconBadge
+import com.example.ui.theme.LiquidGlassPillButton
+import com.example.ui.theme.LiquidGlassSurface
+import com.example.ui.theme.LiquidGlassTier
 import com.example.ui.theme.LocalAtelierColors
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -102,30 +106,24 @@ fun LockScreenStudioScreen(
     val activeSpec = LockScreenCatalog.styles.getOrElse(profile.lockScreenIndex) { LockScreenCatalog.styles.first() }
 
     Scaffold(
-        containerColor = atelier.background
+        containerColor = Color.Transparent,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0)
     ) { innerPadding ->
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
-                .statusBarsPadding()
-                .navigationBarsPadding(),
+                .padding(innerPadding),
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Surface(
+                    LiquidGlassIconBadge(
+                        icon = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "Назад",
                         onClick = onBack,
-                        shape = RoundedCornerShape(2.dp),
-                        color = atelier.surface,
-                        border = BorderStroke(1.dp, atelier.ink),
-                        modifier = Modifier.size(42.dp).testTag("lock_back_button")
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Назад", tint = atelier.ink)
-                        }
-                    }
+                        modifier = Modifier.testTag("lock_back_button")
+                    )
                     Spacer(Modifier.width(12.dp))
                     Column {
                         Text("экраны блокировки", style = MaterialTheme.typography.headlineMedium, color = atelier.ink)
@@ -138,25 +136,18 @@ fun LockScreenStudioScreen(
                 }
             }
 
-            // Lumia Gradient Style Tiles with subtitle descriptions
+            // Liquid Glass Style Tiles with subtitle descriptions
             item {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(LockScreenCatalog.styles) { spec ->
                         val selected = profile.lockScreenIndex == spec.index
-                        val tileBrush = if (selected) {
-                            lumiaGradientBrush(atelier.accent)
-                        } else {
-                            Brush.linearGradient(listOf(atelier.surface, atelier.surface.copy(alpha = 0.84f)))
-                        }
-                        val fg = if (selected) Color.White else atelier.ink
-                        Surface(
-                            shape = RoundedCornerShape(2.dp),
-                            color = Color.Transparent,
-                            border = BorderStroke(if (selected) 1.5.dp else 1.dp, if (selected) atelier.accent else atelier.hairline),
+                        val fg = atelier.ink
+                        LiquidGlassSurface(
+                            tier = if (selected) LiquidGlassTier.ELEVATED else LiquidGlassTier.CARD,
+                            shape = RoundedCornerShape(16.dp),
+                            highlighted = selected,
                             modifier = Modifier
-                                .width(164.dp)
-                                .clip(RoundedCornerShape(2.dp))
-                                .background(tileBrush)
+                                .width(168.dp)
                                 .combinedClickable(
                                     onClick = {
                                         onSelectLockScreenStyle(spec.index)
@@ -166,16 +157,14 @@ fun LockScreenStudioScreen(
                                         inspectedStyleIdx = spec.index
                                     }
                                 )
-                                .testTag("lock_style_chip_${spec.index}")
+                                .testTag("lock_style_chip_${spec.index}"),
+                            contentPadding = PaddingValues(12.dp)
                         ) {
-                            Column(
-                                modifier = Modifier.padding(10.dp),
-                                verticalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Text(
                                     text = "${spec.index + 1}. ${spec.title}",
                                     style = MaterialTheme.typography.titleSmall,
-                                    color = fg,
+                                    color = if (selected) atelier.accent else fg,
                                     fontWeight = FontWeight.Bold,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
@@ -183,7 +172,7 @@ fun LockScreenStudioScreen(
                                 Text(
                                     text = spec.subtitle,
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = fg.copy(alpha = 0.82f),
+                                    color = fg.copy(alpha = 0.78f),
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -203,14 +192,14 @@ fun LockScreenStudioScreen(
                     3 -> "Добавляет живую панель музыкального плеера и счётчик энергорежима прямо на экран."
                     else -> "Раскладывает уведомления в две асимметричные цветные плитки в стиле Lumia."
                 }
-                Surface(
-                    shape = RoundedCornerShape(2.dp),
-                    color = atelier.surface,
-                    border = BorderStroke(1.dp, atelier.accent.copy(alpha = 0.45f)),
-                    modifier = Modifier.fillMaxWidth()
+                LiquidGlassSurface(
+                    tier = LiquidGlassTier.CARD,
+                    shape = RoundedCornerShape(16.dp),
+                    highlighted = true,
+                    modifier = Modifier.fillMaxWidth(),
+                    contentPadding = PaddingValues(12.dp)
                 ) {
                     Row(
-                        modifier = Modifier.padding(10.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -226,13 +215,13 @@ fun LockScreenStudioScreen(
             // Live Interactive Lock Screen Frame
             item {
                 val isNoirStyle = profile.lockScreenIndex == 1
-                val containerBg = if (isNoirStyle) Color(0xFF0B0B0E) else atelier.surface
+                val containerBg = if (isNoirStyle) Color(0xFF0B0B0E) else atelier.surface.copy(alpha = 0.86f)
                 val containerInk = if (isNoirStyle) Color(0xFFF7F4F0) else atelier.ink
 
                 Surface(
-                    shape = RoundedCornerShape(2.dp),
+                    shape = RoundedCornerShape(22.dp),
                     color = containerBg,
-                    border = BorderStroke(1.5.dp, atelier.ink),
+                    border = BorderStroke(1.25.dp, atelier.ink.copy(alpha = 0.35f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Box(modifier = Modifier.fillMaxWidth()) {
@@ -374,18 +363,17 @@ fun LockScreenStudioScreen(
                                 }
                             } else {
                                 notifications.forEach { item ->
-                                    Surface(
-                                        shape = RoundedCornerShape(2.dp),
-                                        color = atelier.background.copy(alpha = 0.94f),
-                                        border = BorderStroke(1.dp, atelier.hairline),
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clickable {
-                                                val idx = notifications.indexOfFirst { it.id == item.id }
-                                                if (idx >= 0) notifications[idx] = item.copy(expanded = !item.expanded)
-                                            }
+                                    LiquidGlassSurface(
+                                        tier = LiquidGlassTier.CARD,
+                                        shape = RoundedCornerShape(16.dp),
+                                        onClick = {
+                                            val idx = notifications.indexOfFirst { it.id == item.id }
+                                            if (idx >= 0) notifications[idx] = item.copy(expanded = !item.expanded)
+                                        },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        contentPadding = PaddingValues(12.dp)
                                     ) {
-                                        Column(modifier = Modifier.padding(12.dp)) {
+                                        Column {
                                             Row(
                                                 modifier = Modifier.fillMaxWidth(),
                                                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -398,7 +386,7 @@ fun LockScreenStudioScreen(
                                                 }
                                                 IconButton(
                                                     onClick = { notifications.removeAll { it.id == item.id } },
-                                                    modifier = Modifier.size(28.dp)
+                                                    modifier = Modifier.size(48.dp)
                                                 ) {
                                                     Icon(Icons.Default.Close, contentDescription = "Скрыть", tint = atelier.ink, modifier = Modifier.size(16.dp))
                                                 }
@@ -412,20 +400,21 @@ fun LockScreenStudioScreen(
                                             if (item.expanded) {
                                                 Spacer(Modifier.height(8.dp))
                                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                                    OutlinedButton(
+                                                    LiquidGlassPillButton(
+                                                        text = "Ответить",
+                                                        icon = Icons.AutoMirrored.Filled.Reply,
+                                                        primary = false,
+                                                        height = 48.dp,
                                                         onClick = { quickReplyTargetId = item.id },
-                                                        shape = RoundedCornerShape(2.dp)
-                                                    ) {
-                                                        Icon(Icons.AutoMirrored.Filled.Reply, contentDescription = null, modifier = Modifier.size(16.dp))
-                                                        Spacer(Modifier.width(4.dp))
-                                                        Text("Ответить")
-                                                    }
-                                                    OutlinedButton(
+                                                        modifier = Modifier.weight(1f)
+                                                    )
+                                                    LiquidGlassPillButton(
+                                                        text = "Убрать",
+                                                        primary = false,
+                                                        height = 48.dp,
                                                         onClick = { notifications.removeAll { it.id == item.id } },
-                                                        shape = RoundedCornerShape(2.dp)
-                                                    ) {
-                                                        Text("Убрать")
-                                                    }
+                                                        modifier = Modifier.weight(1f)
+                                                    )
                                                 }
                                             }
                                             if (quickReplyTargetId == item.id) {
@@ -436,10 +425,13 @@ fun LockScreenStudioScreen(
                                                         onValueChange = { replyDraft = it },
                                                         placeholder = { Text("Быстрый ответ...") },
                                                         singleLine = true,
-                                                        shape = RoundedCornerShape(2.dp),
+                                                        shape = RoundedCornerShape(14.dp),
                                                         modifier = Modifier.weight(1f)
                                                     )
-                                                    Surface(
+                                                    LiquidGlassPillButton(
+                                                        text = "ОК",
+                                                        primary = true,
+                                                        height = 48.dp,
                                                         onClick = {
                                                             val idx = notifications.indexOfFirst { it.id == item.id }
                                                             if (idx >= 0 && replyDraft.isNotBlank()) {
@@ -448,17 +440,8 @@ fun LockScreenStudioScreen(
                                                             replyDraft = ""
                                                             quickReplyTargetId = null
                                                         },
-                                                        shape = RoundedCornerShape(2.dp),
-                                                        color = Color.Transparent,
-                                                        modifier = Modifier
-                                                            .height(48.dp)
-                                                            .clip(RoundedCornerShape(2.dp))
-                                                            .background(lumiaGradientBrush(atelier.accent))
-                                                    ) {
-                                                        Box(modifier = Modifier.padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
-                                                            Text("ОК", color = Color.White, style = MaterialTheme.typography.labelLarge)
-                                                        }
-                                                    }
+                                                        modifier = Modifier.width(76.dp)
+                                                    )
                                                 }
                                             }
                                         }
@@ -467,27 +450,16 @@ fun LockScreenStudioScreen(
                             }
 
                             Spacer(Modifier.height(4.dp))
-                            Surface(
+                            LiquidGlassPillButton(
+                                text = "Разблокировать рабочий стол",
+                                icon = Icons.Default.LockOpen,
+                                primary = true,
+                                height = 50.dp,
                                 onClick = onBack,
-                                shape = RoundedCornerShape(2.dp),
-                                color = Color.Transparent,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(48.dp)
-                                    .clip(RoundedCornerShape(2.dp))
-                                    .background(lumiaGradientBrush(atelier.accent))
                                     .testTag("unlock_button")
-                            ) {
-                                Row(
-                                    modifier = Modifier.fillMaxSize(),
-                                    horizontalArrangement = Arrangement.Center,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Icon(Icons.Default.LockOpen, contentDescription = null, tint = Color.White)
-                                    Spacer(Modifier.width(8.dp))
-                                    Text("Разблокировать рабочий стол", color = Color.White, style = MaterialTheme.typography.titleSmall)
-                                }
-                            }
+                            )
 
                             VnutryankaAuthorSignature(
                                 color = containerInk.copy(alpha = 0.68f),

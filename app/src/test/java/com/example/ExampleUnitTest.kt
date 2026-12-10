@@ -441,4 +441,22 @@ class ExampleUnitTest {
         assertEquals("#0EA5E9", customized.widgetAccentHex)
         assertTrue(customized.widgetTransparentBg)
     }
+
+    @Test
+    fun liquidGlassTokensAndSecurityDefaultsWork() {
+        assertEquals(4, com.example.ui.theme.LiquidGlassTier.entries.size)
+        assertEquals(
+            androidx.compose.ui.graphics.Color(0xFF3B82F6),
+            com.example.ui.theme.LiquidGlassDefaults.SignatureCobalt
+        )
+        assertEquals(
+            androidx.compose.ui.graphics.Color(0xFF38BDF8),
+            com.example.ui.theme.LiquidGlassDefaults.OpticalCyan
+        )
+        val defaults = com.example.data.local.LocalCachedSettings()
+        assertFalse(defaults.localOfflineMode)
+        assertFalse(defaults.lockOnLaunchEnabled)
+        assertFalse(defaults.biometricEnabled)
+        assertEquals("1111", defaults.customPinCode)
+    }
 }

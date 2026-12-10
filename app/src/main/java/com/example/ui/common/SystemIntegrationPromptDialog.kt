@@ -12,18 +12,16 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccessibilityNew
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.NotificationsActive
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -39,10 +37,15 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.system.SystemIntegrationHelper
+import com.example.ui.theme.LiquidGlassDefaults
+import com.example.ui.theme.LiquidGlassPillButton
+import com.example.ui.theme.LiquidGlassSurface
+import com.example.ui.theme.LiquidGlassTier
 import com.example.ui.theme.LocalAtelierColors
 
 @Composable
@@ -72,17 +75,22 @@ fun SystemIntegrationPromptDialog(
         status = SystemIntegrationHelper.inspect(context)
     }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = atelier.surface,
-        title = {
-            Text(
-                text = "Закрепить V.nutryanka.oS как главный экран",
-                color = atelier.ink
-            )
-        },
-        text = {
+    Dialog(onDismissRequest = onDismiss) {
+        LiquidGlassSurface(
+            tier = LiquidGlassTier.FLOATING,
+            shape = RoundedCornerShape(26.dp),
+            isDark = atelier.isDark,
+            accentColor = LiquidGlassDefaults.SignatureCobalt,
+            modifier = Modifier.fillMaxWidth(),
+            contentPadding = PaddingValues(18.dp)
+        ) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = "Закрепить V.nutryanka.oS как главный экран",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = atelier.ink
+                )
                 Text(
                     text = "Чтобы лаунчер работал как основной рабочий стол, выполнял жесты навигации и отображал звонки и сообщения в вашем стиле темы, включите нужные системные роли:",
                     style = MaterialTheme.typography.bodySmall,
@@ -124,28 +132,33 @@ fun SystemIntegrationPromptDialog(
                     tag = "prompt_open_notifications",
                     onClick = { SystemIntegrationHelper.openNotificationListenerSettings(context) }
                 )
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    onDismiss()
-                    onOpenSystemApps()
-                },
-                modifier = Modifier.testTag("prompt_open_system_apps")
-            ) {
-                Text("Открыть Звонки/Файлы")
-            }
-        },
-        dismissButton = {
-            TextButton(
-                onClick = onDismiss,
-                modifier = Modifier.testTag("prompt_dismiss_system")
-            ) {
-                Text("Позже")
+
+                Spacer(Modifier.height(4.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    TextButton(
+                        onClick = onDismiss,
+                        modifier = Modifier.testTag("prompt_dismiss_system")
+                    ) {
+                        Text("Позже")
+                    }
+                    LiquidGlassPillButton(
+                        text = "Открыть Звонки/Файлы",
+                        primary = true,
+                        height = 48.dp,
+                        onClick = {
+                            onDismiss()
+                            onOpenSystemApps()
+                        },
+                        modifier = Modifier.weight(1f).testTag("prompt_open_system_apps")
+                    )
+                }
             }
         }
-    )
+    }
 }
 
 @Composable
@@ -159,21 +172,24 @@ private fun IntegrationStepCard(
     onClick: () -> Unit
 ) {
     val atelier = LocalAtelierColors.current
-    Surface(
-        shape = RoundedCornerShape(12.dp),
-        color = atelier.background,
-        border = BorderStroke(1.dp, if (enabled) atelier.primary else atelier.hairline),
-        modifier = Modifier.fillMaxWidth()
+    LiquidGlassSurface(
+        tier = LiquidGlassTier.CARD,
+        shape = RoundedCornerShape(14.dp),
+        isDark = atelier.isDark,
+        accentColor = LiquidGlassDefaults.SignatureCobalt,
+        highlighted = enabled,
+        modifier = Modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(10.dp)
     ) {
         Row(
-            modifier = Modifier.padding(10.dp),
+            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Icon(
                 imageVector = if (enabled) Icons.Default.CheckCircle else icon,
                 contentDescription = null,
-                tint = if (enabled) atelier.primary else atelier.accent,
+                tint = if (enabled) LiquidGlassDefaults.SignatureCobalt else atelier.accent,
                 modifier = Modifier.size(22.dp)
             )
             Column(modifier = Modifier.weight(1f)) {
@@ -186,13 +202,13 @@ private fun IntegrationStepCard(
                 Text(
                     text = if (enabled) "Активно и подключено" else subtitle,
                     style = MaterialTheme.typography.labelSmall,
-                    color = if (enabled) atelier.primary else atelier.ink.copy(alpha = 0.72f)
+                    color = if (enabled) LiquidGlassDefaults.SignatureCobalt else atelier.ink.copy(alpha = 0.72f)
                 )
             }
             if (!enabled) {
                 OutlinedButton(
                     onClick = onClick,
-                    modifier = Modifier.height(36.dp).testTag(tag)
+                    modifier = Modifier.height(40.dp).testTag(tag)
                 ) {
                     Text(buttonText, style = MaterialTheme.typography.labelSmall)
                 }

@@ -19,13 +19,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -87,6 +87,10 @@ import com.example.ui.launcher.VisualIconShapeRow
 import com.example.ui.launcher.lumiaGradientBrush
 import com.example.ui.launcher.resolveBitmapColorFilter
 import com.example.ui.launcher.resolveComposeIconShape
+import com.example.ui.theme.LiquidGlassIconBadge
+import com.example.ui.theme.LiquidGlassPillButton
+import com.example.ui.theme.LiquidGlassSurface
+import com.example.ui.theme.LiquidGlassTier
 import com.example.ui.theme.LocalAtelierColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -169,14 +173,13 @@ fun IconEditorScreen(
     }
 
     Scaffold(
-        containerColor = atelier.background
+        containerColor = Color.Transparent,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0)
     ) { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .statusBarsPadding()
-                .navigationBarsPadding()
                 .testTag("icon_editor_screen")
         ) {
             // Header
@@ -187,17 +190,12 @@ fun IconEditorScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Surface(
+                LiquidGlassIconBadge(
+                    icon = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = "Назад",
                     onClick = onBack,
-                    shape = RoundedCornerShape(cornerDp.dp),
-                    color = atelier.surface,
-                    border = BorderStroke(1.dp, atelier.ink),
-                    modifier = Modifier.size(48.dp).testTag("icon_editor_back")
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Назад", tint = atelier.ink)
-                    }
-                }
+                    modifier = Modifier.testTag("icon_editor_back")
+                )
                 Column(modifier = Modifier.weight(1f)) {
                     Text("редактор иконок", style = MaterialTheme.typography.headlineSmall, color = atelier.ink)
                     Text(
@@ -209,29 +207,42 @@ fun IconEditorScreen(
                 }
             }
 
-            // Pivot Tabs
-            Row(
+            // Liquid Glass Pill Pivot Tabs
+            LiquidGlassSurface(
+                tier = LiquidGlassTier.SUBTLE,
+                shape = CircleShape,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(18.dp)
+                contentPadding = PaddingValues(4.dp)
             ) {
-                listOf(0 to "общий стиль", 1 to "отдельные приложения").forEach { (idx, title) ->
-                    val active = selectedTab == idx
-                    Column(
-                        modifier = Modifier
-                            .clickable { selectedTab = idx }
-                            .testTag("icon_editor_tab_$idx")
-                    ) {
-                        Text(
-                            text = title,
-                            style = MaterialTheme.typography.titleMedium,
-                            color = if (active) atelier.ink else atelier.ink.copy(alpha = 0.35f),
-                            fontWeight = if (active) FontWeight.Bold else FontWeight.Normal
-                        )
-                        if (active) {
-                            Spacer(Modifier.height(2.dp))
-                            Box(Modifier.width(44.dp).height(3.dp).background(atelier.accent))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    listOf(0 to "Общий стиль", 1 to "Отдельные приложения").forEach { (idx, title) ->
+                        val active = selectedTab == idx
+                        LiquidGlassSurface(
+                            tier = if (active) LiquidGlassTier.ELEVATED else LiquidGlassTier.SUBTLE,
+                            shape = CircleShape,
+                            highlighted = active,
+                            onClick = { selectedTab = idx },
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 48.dp)
+                                .testTag("icon_editor_tab_$idx"),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp)
+                        ) {
+                            Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                                Text(
+                                    text = title,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = if (active) atelier.ink else atelier.ink.copy(alpha = 0.62f),
+                                    fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                         }
                     }
                 }
@@ -245,13 +256,13 @@ fun IconEditorScreen(
                 // Live Icon Showcase Card
                 item {
                     val sampleApps = installedApps.take(4)
-                    Surface(
-                        shape = RoundedCornerShape(cornerDp.dp),
-                        color = atelier.surface,
-                        border = BorderStroke(1.dp, atelier.hairline),
-                        modifier = Modifier.fillMaxWidth().testTag("icon_editor_preview_card")
+                    LiquidGlassSurface(
+                        tier = LiquidGlassTier.ELEVATED,
+                        shape = RoundedCornerShape(18.dp),
+                        modifier = Modifier.fillMaxWidth().testTag("icon_editor_preview_card"),
+                        contentPadding = PaddingValues(14.dp)
                     ) {
-                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Text(
                                 text = "ПРЕДПРОСМОТР ЗНАЧКОВ (${activeShape.label.uppercase()} · ${activeBacking.label.uppercase()})",
                                 style = MaterialTheme.typography.labelSmall,
@@ -302,13 +313,14 @@ fun IconEditorScreen(
 
                 if (selectedTab == 0) {
                     item {
-                        Surface(
-                            shape = RoundedCornerShape(cornerDp.dp),
-                            color = atelier.surface,
-                            border = BorderStroke(1.dp, atelier.primary.copy(alpha = 0.55f)),
-                            modifier = Modifier.fillMaxWidth().testTag("icon_batch_constructor_card")
+                        LiquidGlassSurface(
+                            tier = LiquidGlassTier.CARD,
+                            shape = RoundedCornerShape(18.dp),
+                            highlighted = true,
+                            modifier = Modifier.fillMaxWidth().testTag("icon_batch_constructor_card"),
+                            contentPadding = PaddingValues(14.dp)
                         ) {
-                            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text(
                                     text = "ПАКЕТНЫЙ КОНСТРУКТОР В 1 ТАП",
                                     style = MaterialTheme.typography.labelSmall,
@@ -396,13 +408,13 @@ fun IconEditorScreen(
                     }
 
                     item {
-                        Surface(
-                            shape = RoundedCornerShape(cornerDp.dp),
-                            color = atelier.surface,
-                            border = BorderStroke(1.dp, atelier.hairline),
-                            modifier = Modifier.fillMaxWidth()
+                        LiquidGlassSurface(
+                            tier = LiquidGlassTier.CARD,
+                            shape = RoundedCornerShape(18.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                            contentPadding = PaddingValues(14.dp)
                         ) {
-                            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Text("Форма подложки", style = MaterialTheme.typography.titleSmall, color = atelier.ink, fontWeight = FontWeight.Bold)
                                 VisualIconShapeRow(
                                     selectedShape = activeShape,
@@ -435,13 +447,13 @@ fun IconEditorScreen(
                     }
 
                     item {
-                        Surface(
-                            shape = RoundedCornerShape(cornerDp.dp),
-                            color = atelier.surface,
-                            border = BorderStroke(1.dp, atelier.hairline),
-                            modifier = Modifier.fillMaxWidth()
+                        LiquidGlassSurface(
+                            tier = LiquidGlassTier.CARD,
+                            shape = RoundedCornerShape(18.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                            contentPadding = PaddingValues(14.dp)
                         ) {
-                            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text("Масштаб значков: ${(metro.iconScale * 100).toInt()}%", color = atelier.ink, fontWeight = FontWeight.SemiBold)
                                 Slider(
                                     value = metro.iconScale,
@@ -527,15 +539,16 @@ fun IconEditorScreen(
                             items(filteredApps, key = { it.packageName }) { app ->
                                 val chosen = app.packageName == selectedApp?.packageName
                                 val hasOverride = metro.iconOverrides.containsKey(app.packageName)
-                                Surface(
+                                LiquidGlassSurface(
+                                    tier = if (chosen) LiquidGlassTier.ELEVATED else LiquidGlassTier.CARD,
+                                    shape = RoundedCornerShape(16.dp),
+                                    highlighted = chosen || hasOverride,
                                     onClick = { selectedPackage = app.packageName },
-                                    shape = RoundedCornerShape(cornerDp.dp),
-                                    color = if (chosen) atelier.primary.copy(alpha = 0.14f) else atelier.surface,
-                                    border = BorderStroke(if (chosen) 2.dp else 1.dp, if (chosen) atelier.primary else if (hasOverride) atelier.accent else atelier.hairline),
-                                    modifier = Modifier.width(86.dp)
+                                    modifier = Modifier.width(90.dp),
+                                    contentPadding = PaddingValues(8.dp)
                                 ) {
                                     Column(
-                                        modifier = Modifier.padding(8.dp),
+                                        modifier = Modifier.fillMaxWidth(),
                                         horizontalAlignment = Alignment.CenterHorizontally,
                                         verticalArrangement = Arrangement.spacedBy(4.dp)
                                     ) {
@@ -567,13 +580,13 @@ fun IconEditorScreen(
 
                     if (selectedApp != null) {
                         item {
-                            Surface(
-                                shape = RoundedCornerShape(cornerDp.dp),
-                                color = atelier.surface,
-                                border = BorderStroke(1.2.dp, atelier.primary.copy(alpha = 0.5f)),
-                                modifier = Modifier.fillMaxWidth().testTag("icon_override_editor_card")
+                            LiquidGlassSurface(
+                                tier = LiquidGlassTier.ELEVATED,
+                                shape = RoundedCornerShape(18.dp),
+                                modifier = Modifier.fillMaxWidth().testTag("icon_override_editor_card"),
+                                contentPadding = PaddingValues(14.dp)
                             ) {
-                                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                         StyledAppIconBadge(
                                             app = selectedApp,
@@ -646,32 +659,34 @@ fun IconEditorScreen(
                                     }
 
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        OutlinedButton(
+                                        LiquidGlassPillButton(
+                                            text = "Своя картинка",
+                                            icon = Icons.Default.AddPhotoAlternate,
+                                            primary = false,
+                                            height = 48.dp,
                                             onClick = {
                                                 customIconPicker.launch(
                                                     PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
                                                 )
                                             },
-                                            shape = RoundedCornerShape(cornerDp.dp),
-                                            modifier = Modifier.weight(1f).height(48.dp)
-                                        ) {
-                                            Icon(Icons.Default.AddPhotoAlternate, contentDescription = null, modifier = Modifier.size(18.dp))
-                                            Spacer(Modifier.width(6.dp))
-                                            Text("Своя картинка", maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                        }
+                                            modifier = Modifier.weight(1f)
+                                        )
                                         if (draftCustomImagePath.isNotBlank()) {
-                                            OutlinedButton(
+                                            LiquidGlassIconBadge(
+                                                icon = Icons.Default.Delete,
+                                                contentDescription = "Убрать картинку",
                                                 onClick = { draftCustomImagePath = "" },
-                                                shape = RoundedCornerShape(cornerDp.dp),
-                                                modifier = Modifier.height(48.dp)
-                                            ) {
-                                                Icon(Icons.Default.Delete, contentDescription = "Убрать картинку")
-                                            }
+                                                size = 48.dp
+                                            )
                                         }
                                     }
 
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        Button(
+                                        LiquidGlassPillButton(
+                                            text = "Сохранить значок",
+                                            icon = Icons.Default.Check,
+                                            primary = true,
+                                            height = 48.dp,
                                             onClick = {
                                                 onSaveAppOverride(
                                                     AppIconOverride(
@@ -683,12 +698,11 @@ fun IconEditorScreen(
                                                     )
                                                 )
                                             },
-                                            shape = RoundedCornerShape(cornerDp.dp),
-                                            modifier = Modifier.weight(1f).height(48.dp).testTag("save_app_icon_override")
-                                        ) {
-                                            Text("Сохранить значок")
-                                        }
-                                        OutlinedButton(
+                                            modifier = Modifier.weight(1f).testTag("save_app_icon_override")
+                                        )
+                                        LiquidGlassIconBadge(
+                                            icon = Icons.Default.RestartAlt,
+                                            contentDescription = "Сбросить",
                                             onClick = {
                                                 draftLabel = ""
                                                 draftBadge = ""
@@ -696,11 +710,8 @@ fun IconEditorScreen(
                                                 draftCustomImagePath = ""
                                                 onRemoveAppOverride(selectedApp.packageName)
                                             },
-                                            shape = RoundedCornerShape(cornerDp.dp),
-                                            modifier = Modifier.height(48.dp)
-                                        ) {
-                                            Icon(Icons.Default.RestartAlt, contentDescription = "Сбросить")
-                                        }
+                                            size = 48.dp
+                                        )
                                     }
                                 }
                             }

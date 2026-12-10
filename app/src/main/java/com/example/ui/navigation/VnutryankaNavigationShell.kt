@@ -1,12 +1,7 @@
 package com.example.ui.navigation
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -14,13 +9,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -39,21 +33,15 @@ import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Style
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -65,13 +53,19 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.example.data.local.LocalCachedSettings
 import com.example.data.model.LauncherProfile
 import com.example.data.model.StudioDestination
 import com.example.ui.theme.DesignDirection
+import com.example.ui.theme.LiquidGlassDefaults
+import com.example.ui.theme.LiquidGlassFloatingNavBar
+import com.example.ui.theme.LiquidGlassIconBadge
+import com.example.ui.theme.LiquidGlassSurface
+import com.example.ui.theme.LiquidGlassTier
+import com.example.ui.theme.LiquidNavItem
 import com.example.ui.theme.LocalAtelierColors
 import com.example.ui.theme.LocalDesignThemeConfig
+import com.example.ui.theme.VnutryankaFrostedBackdrop
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -103,10 +97,10 @@ enum class ShellNavTab(
 }
 
 /**
- * Scaffold-based navigation shell providing persistent, consistent bottom or side rail
- * navigation across all app sections. Replaces the former single-screen focus.
+ * Liquid Glass persistent Navigation Shell providing a floating optical bottom nav bar
+ * (spring-sliding indicator) on phones and a frosted NavigationRail on tablets/foldables,
+ * rendered over the unified VnutryankaFrostedBackdrop.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun VnutryankaNavigationShell(
     currentDestination: StudioDestination,
@@ -124,6 +118,7 @@ fun VnutryankaNavigationShell(
 ) {
     val atelier = LocalAtelierColors.current
     val designConfig = LocalDesignThemeConfig.current
+    val isDark = atelier.isDark
     val currentTab = remember(currentDestination) { ShellNavTab.resolveFromDestination(currentDestination) }
     val isPrimaryScreen = currentDestination in listOf(
         StudioDestination.DESKTOP,
@@ -139,224 +134,215 @@ fun VnutryankaNavigationShell(
         } else null
     }
 
-    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        val isWide = maxWidth >= 600.dp
+    val glassAccent = LiquidGlassDefaults.SignatureCobalt
 
-        if (isWide) {
-            // Adaptive Side Rail Layout for Tablets / Foldables / Wide Screens (>= 600.dp)
-            Row(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-                NavigationRail(
-                    modifier = Modifier
-                        .fillMaxHeight()
-                        .statusBarsPadding()
-                        .testTag("app_navigation_rail"),
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    contentColor = MaterialTheme.colorScheme.onSurface,
-                    header = {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier.padding(vertical = 12.dp)
-                        ) {
-                            Surface(
-                                shape = CircleShape,
-                                color = MaterialTheme.colorScheme.primaryContainer,
-                                modifier = Modifier.size(42.dp)
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        imageVector = Icons.Default.Style,
-                                        contentDescription = "V.nutryanka.oS",
-                                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                        modifier = Modifier.size(22.dp)
-                                    )
+    VnutryankaFrostedBackdrop(
+        isDark = isDark,
+        accentColor = glassAccent,
+        showWatermarkLogo = true
+    ) {
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            val isWide = maxWidth >= 600.dp
+
+            if (isWide) {
+                Row(modifier = Modifier.fillMaxSize()) {
+                    LiquidGlassSurface(
+                        tier = LiquidGlassTier.FLOATING,
+                        shape = RoundedCornerShape(topEnd = 26.dp, bottomEnd = 26.dp),
+                        isDark = isDark,
+                        accentColor = glassAccent,
+                        modifier = Modifier.fillMaxHeight()
+                    ) {
+                        NavigationRail(
+                            modifier = Modifier
+                                .fillMaxHeight()
+                                .statusBarsPadding()
+                                .testTag("app_navigation_rail"),
+                            containerColor = Color.Transparent,
+                            contentColor = MaterialTheme.colorScheme.onSurface,
+                            header = {
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                    modifier = Modifier.padding(vertical = 12.dp)
+                                ) {
+                                    LiquidGlassSurface(
+                                        tier = LiquidGlassTier.ELEVATED,
+                                        shape = CircleShape,
+                                        isDark = isDark,
+                                        accentColor = glassAccent,
+                                        highlighted = true,
+                                        modifier = Modifier.size(44.dp)
+                                    ) {
+                                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                            Icon(
+                                                imageVector = Icons.Default.Style,
+                                                contentDescription = "V.nutryanka.oS",
+                                                tint = if (isDark) Color(0xFF93C5FD) else glassAccent,
+                                                modifier = Modifier.size(22.dp)
+                                            )
+                                        }
+                                    }
+
+                                    Surface(
+                                        onClick = onCycleDesignDirection,
+                                        shape = RoundedCornerShape(designConfig.chipRadiusDp.dp),
+                                        color = glassAccent.copy(alpha = 0.16f),
+                                        border = BorderStroke(1.dp, glassAccent.copy(alpha = 0.45f)),
+                                        modifier = Modifier
+                                            .padding(horizontal = 6.dp)
+                                            .testTag("rail_direction_switcher")
+                                    ) {
+                                        Text(
+                                            text = designConfig.direction.badge,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = if (isDark) Color(0xFF93C5FD) else glassAccent,
+                                            fontWeight = FontWeight.Bold,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                            maxLines = 1
+                                        )
+                                    }
                                 }
                             }
+                        ) {
+                            Spacer(Modifier.height(8.dp))
+                            ShellNavTab.entries.forEach { tab ->
+                                val isSelected = currentTab == tab
+                                NavigationRailItem(
+                                    selected = isSelected,
+                                    onClick = { onNavigate(tab.destination) },
+                                    icon = {
+                                        Icon(
+                                            imageVector = tab.icon,
+                                            contentDescription = tab.title,
+                                            modifier = Modifier.size(22.dp)
+                                        )
+                                    },
+                                    label = { Text(tab.title, maxLines = 1) },
+                                    colors = NavigationRailItemDefaults.colors(
+                                        selectedIconColor = if (isDark) Color.White else glassAccent,
+                                        selectedTextColor = if (isDark) Color(0xFF93C5FD) else glassAccent,
+                                        indicatorColor = glassAccent.copy(alpha = 0.22f),
+                                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                    ),
+                                    modifier = Modifier
+                                        .padding(vertical = 4.dp)
+                                        .testTag(tab.testTag)
+                                )
+                            }
 
-                            // Quick 1-tap Direction Switcher Pill
-                            Surface(
-                                onClick = onCycleDesignDirection,
-                                shape = RoundedCornerShape(designConfig.chipRadiusDp.dp),
-                                color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)),
-                                modifier = Modifier
-                                    .padding(horizontal = 6.dp)
-                                    .testTag("rail_direction_switcher")
+                            Spacer(Modifier.weight(1f))
+
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.padding(bottom = 16.dp)
                             ) {
-                                Text(
-                                    text = designConfig.direction.badge,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                                    maxLines = 1
+                                if (undoCount > 0) {
+                                    IconButton(
+                                        onClick = onUndo,
+                                        modifier = Modifier.size(48.dp).testTag("rail_undo_button")
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.AutoMirrored.Filled.Undo,
+                                            contentDescription = "Отменить шаг",
+                                            tint = glassAccent
+                                        )
+                                    }
+                                }
+                                IconButton(
+                                    onClick = onToggleDarkMode,
+                                    modifier = Modifier.size(48.dp).testTag("rail_dark_toggle")
+                                ) {
+                                    Icon(
+                                        imageVector = if (profile.darkMode) Icons.Default.LightMode else Icons.Default.DarkMode,
+                                        contentDescription = "Тёмная/Светлая тема",
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .size(10.dp)
+                                        .clip(CircleShape)
+                                        .background(if (!isLocalPreview) Color(0xFF10B981) else Color(0xFFF59E0B))
+                                        .testTag("rail_sync_dot")
                                 )
                             }
                         }
                     }
-                ) {
-                    Spacer(Modifier.height(8.dp))
-                    ShellNavTab.entries.forEach { tab ->
-                        val isSelected = currentTab == tab
-                        NavigationRailItem(
-                            selected = isSelected,
-                            onClick = { onNavigate(tab.destination) },
-                            icon = {
-                                Icon(
-                                    imageVector = tab.icon,
-                                    contentDescription = tab.title,
-                                    modifier = Modifier.size(24.dp)
+
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .then(
+                                if (currentDestination != StudioDestination.DESKTOP) {
+                                    Modifier.statusBarsPadding().navigationBarsPadding()
+                                } else Modifier
+                            )
+                    ) {
+                        content(PaddingValues(0.dp))
+                    }
+                }
+            } else {
+                Scaffold(
+                    modifier = Modifier.fillMaxSize().testTag("app_navigation_scaffold"),
+                    containerColor = Color.Transparent,
+                    topBar = {
+                        ShellUnifiedTopBar(
+                            currentDestination = currentDestination,
+                            isPrimaryScreen = isPrimaryScreen,
+                            direction = designConfig.direction,
+                            undoCount = undoCount,
+                            isLocalPreview = isLocalPreview,
+                            lastSyncTime = lastSyncFormatted,
+                            isDark = isDark,
+                            onBack = {
+                                when (currentDestination) {
+                                    StudioDestination.THEME_EDITOR -> onNavigate(StudioDestination.THEMES)
+                                    StudioDestination.ICON_EDITOR, StudioDestination.PHOTO_EDITOR,
+                                    StudioDestination.WIDGETS_EXTENSIONS -> onNavigate(StudioDestination.HUB)
+                                    StudioDestination.LOCK_SCREENS -> onNavigate(StudioDestination.WIN_SETTINGS)
+                                    StudioDestination.GUIDE -> onNavigate(StudioDestination.WIN_SETTINGS)
+                                    StudioDestination.SYSTEM_APPS -> onNavigate(StudioDestination.DESKTOP)
+                                    else -> onNavigate(StudioDestination.DESKTOP)
+                                }
+                            },
+                            onCycleDesignDirection = onCycleDesignDirection,
+                            onOpenSyncDashboard = onOpenSyncDashboard,
+                            onUndo = onUndo
+                        )
+                    },
+                    bottomBar = {
+                        LiquidGlassFloatingNavBar(
+                            items = ShellNavTab.entries.map { tab ->
+                                LiquidNavItem(
+                                    title = tab.title,
+                                    icon = tab.icon,
+                                    testTag = tab.testTag,
+                                    selected = currentTab == tab,
+                                    onClick = { onNavigate(tab.destination) }
                                 )
                             },
-                            label = { Text(tab.title, maxLines = 1) },
-                            colors = NavigationRailItemDefaults.colors(
-                                selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                                selectedTextColor = MaterialTheme.colorScheme.primary,
-                                indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-                                unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
-                            ),
-                            modifier = Modifier
-                                .padding(vertical = 4.dp)
-                                .testTag(tab.testTag)
+                            isDark = isDark,
+                            accentColor = glassAccent
                         )
                     }
-
-                    Spacer(Modifier.weight(1f))
-
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
-                        modifier = Modifier.padding(bottom = 16.dp)
-                    ) {
-                        if (undoCount > 0) {
-                            IconButton(
-                                onClick = onUndo,
-                                modifier = Modifier.size(44.dp).testTag("rail_undo_button")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.Undo,
-                                    contentDescription = "Отменить шаг",
-                                    tint = MaterialTheme.colorScheme.primary
-                                )
-                            }
-                        }
-                        IconButton(
-                            onClick = onToggleDarkMode,
-                            modifier = Modifier.size(44.dp).testTag("rail_dark_toggle")
-                        ) {
-                            Icon(
-                                imageVector = if (profile.darkMode) Icons.Default.LightMode else Icons.Default.DarkMode,
-                                contentDescription = "Тёмная/Светлая тема",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        // Sync status dot
-                        Box(
-                            modifier = Modifier
-                                .size(10.dp)
-                                .clip(CircleShape)
-                                .background(if (!isLocalPreview) Color(0xFF10B981) else Color(0xFFF59E0B))
-                                .testTag("rail_sync_dot")
-                        )
-                    }
-                }
-
-                // Main body content for wide screen
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                ) {
-                    content(PaddingValues(0.dp))
-                }
-            }
-        } else {
-            // Compact Layout (< 600.dp) with persistent Bottom NavigationBar & Header
-            Scaffold(
-                modifier = Modifier.fillMaxSize().testTag("app_navigation_scaffold"),
-                containerColor = MaterialTheme.colorScheme.background,
-                topBar = {
-                    ShellUnifiedTopBar(
-                        currentDestination = currentDestination,
-                        isPrimaryScreen = isPrimaryScreen,
-                        direction = designConfig.direction,
-                        undoCount = undoCount,
-                        isLocalPreview = isLocalPreview,
-                        lastSyncTime = lastSyncFormatted,
-                        onBack = {
-                            when (currentDestination) {
-                                StudioDestination.THEME_EDITOR -> onNavigate(StudioDestination.THEMES)
-                                StudioDestination.ICON_EDITOR, StudioDestination.PHOTO_EDITOR,
-                                StudioDestination.WIDGETS_EXTENSIONS -> onNavigate(StudioDestination.HUB)
-                                StudioDestination.LOCK_SCREENS -> onNavigate(StudioDestination.WIN_SETTINGS)
-                                StudioDestination.GUIDE -> onNavigate(StudioDestination.WIN_SETTINGS)
-                                StudioDestination.SYSTEM_APPS -> onNavigate(StudioDestination.DESKTOP)
-                                else -> onNavigate(StudioDestination.DESKTOP)
-                            }
-                        },
-                        onCycleDesignDirection = onCycleDesignDirection,
-                        onOpenSyncDashboard = onOpenSyncDashboard,
-                        onUndo = onUndo
-                    )
-                },
-                bottomBar = {
-                    NavigationBar(
+                ) { innerPadding ->
+                    Box(
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("app_bottom_navigation_bar"),
-                        containerColor = MaterialTheme.colorScheme.surface,
-                        contentColor = MaterialTheme.colorScheme.onSurface,
-                        windowInsets = WindowInsets.navigationBars
+                            .fillMaxSize()
+                            .padding(innerPadding)
                     ) {
-                        ShellNavTab.entries.forEach { tab ->
-                            val isSelected = currentTab == tab
-                            NavigationBarItem(
-                                selected = isSelected,
-                                onClick = { onNavigate(tab.destination) },
-                                icon = {
-                                    Icon(
-                                        imageVector = tab.icon,
-                                        contentDescription = tab.title,
-                                        modifier = Modifier.size(24.dp)
-                                    )
-                                },
-                                label = {
-                                    Text(
-                                        text = tab.title,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                        maxLines = 1
-                                    )
-                                },
-                                colors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    selectedTextColor = MaterialTheme.colorScheme.primary,
-                                    indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-                                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
-                                ),
-                                modifier = Modifier
-                                    .heightIn(min = 48.dp)
-                                    .testTag(tab.testTag)
-                            )
-                        }
+                        content(PaddingValues(0.dp))
                     }
-                }
-            ) { innerPadding ->
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(innerPadding)
-                ) {
-                    content(PaddingValues(0.dp))
                 }
             }
         }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ShellUnifiedTopBar(
     currentDestination: StudioDestination,
@@ -365,6 +351,7 @@ private fun ShellUnifiedTopBar(
     undoCount: Int,
     isLocalPreview: Boolean,
     lastSyncTime: String?,
+    isDark: Boolean,
     onBack: () -> Unit,
     onCycleDesignDirection: () -> Unit,
     onOpenSyncDashboard: () -> Unit,
@@ -385,47 +372,49 @@ private fun ShellUnifiedTopBar(
         StudioDestination.SYSTEM_APPS -> "Системные приложения"
     }
 
-    Surface(
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.95f),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.22f)),
+    val primaryText = if (isDark) Color(0xFFF3F6FA) else Color(0xFF0F172A)
+    val accent = LiquidGlassDefaults.SignatureCobalt
+
+    LiquidGlassSurface(
+        tier = LiquidGlassTier.FLOATING,
+        shape = RoundedCornerShape(bottomStart = 22.dp, bottomEnd = 22.dp),
+        isDark = isDark,
+        accentColor = accent,
         modifier = Modifier.fillMaxWidth().testTag("shell_top_bar")
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .statusBarsPadding()
-                .padding(horizontal = 10.dp, vertical = 6.dp),
+                .padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.weight(1f, fill = false)
             ) {
                 if (!isPrimaryScreen) {
-                    IconButton(
+                    LiquidGlassIconBadge(
+                        icon = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "Назад",
                         onClick = onBack,
-                        modifier = Modifier.size(40.dp).testTag("shell_back_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Назад",
-                            tint = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-                }
-
-                Column {
-                    Text(
-                        text = title,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        size = 40.dp,
+                        isDark = isDark,
+                        accentColor = accent,
+                        modifier = Modifier.testTag("shell_back_button")
                     )
                 }
+
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = primaryText,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
 
             Row(
@@ -433,80 +422,78 @@ private fun ShellUnifiedTopBar(
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 if (undoCount > 0) {
-                    Surface(
+                    LiquidGlassSurface(
+                        tier = LiquidGlassTier.CARD,
+                        shape = CircleShape,
+                        isDark = isDark,
+                        accentColor = accent,
+                        highlighted = true,
                         onClick = onUndo,
-                        shape = RoundedCornerShape(8.dp),
-                        color = MaterialTheme.colorScheme.primaryContainer,
-                        modifier = Modifier.height(34.dp).testTag("shell_undo_chip")
+                        modifier = Modifier.heightIn(min = 36.dp).testTag("shell_undo_chip"),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.padding(horizontal = 8.dp)
-                        ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.Undo,
                                 contentDescription = "Отмена",
-                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                modifier = Modifier.size(16.dp)
+                                tint = if (isDark) Color(0xFF93C5FD) else accent,
+                                modifier = Modifier.size(15.dp)
                             )
                             Spacer(Modifier.width(4.dp))
                             Text(
                                 text = "$undoCount",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                color = primaryText,
                                 fontWeight = FontWeight.Bold
                             )
                         }
                     }
                 }
 
-                // 1-Tap Design Direction Switcher Pill
-                Surface(
+                // 1-Tap Design Direction Switcher Glass Pill
+                LiquidGlassSurface(
+                    tier = LiquidGlassTier.CARD,
+                    shape = CircleShape,
+                    isDark = isDark,
+                    accentColor = accent,
                     onClick = onCycleDesignDirection,
-                    shape = RoundedCornerShape(10.dp),
-                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)),
-                    modifier = Modifier.height(34.dp).testTag("shell_direction_switcher")
+                    modifier = Modifier.heightIn(min = 36.dp).testTag("shell_direction_switcher"),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(horizontal = 8.dp)
-                    ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
                             imageVector = Icons.Default.Palette,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
+                            tint = if (isDark) Color(0xFF93C5FD) else accent,
                             modifier = Modifier.size(14.dp)
                         )
                         Spacer(Modifier.width(4.dp))
                         Text(
                             text = direction.title.split(" ").first(),
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.primary,
+                            color = primaryText,
                             fontWeight = FontWeight.SemiBold
                         )
                     }
                 }
 
                 // Firestore Cloud Sync Pill
-                Surface(
+                val syncColor = if (!isLocalPreview) Color(0xFF10B981) else Color(0xFFF59E0B)
+                LiquidGlassSurface(
+                    tier = LiquidGlassTier.CARD,
+                    shape = CircleShape,
+                    isDark = isDark,
+                    accentColor = syncColor,
+                    highlighted = !isLocalPreview,
                     onClick = onOpenSyncDashboard,
-                    shape = RoundedCornerShape(10.dp),
-                    color = if (!isLocalPreview) Color(0xFF10B981).copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceVariant,
-                    border = BorderStroke(
-                        1.dp,
-                        if (!isLocalPreview) Color(0xFF10B981).copy(alpha = 0.5f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
-                    ),
-                    modifier = Modifier.height(34.dp).testTag("shell_cloud_status_pill")
+                    modifier = Modifier.heightIn(min = 36.dp).testTag("shell_cloud_status_pill"),
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.padding(horizontal = 8.dp)
-                    ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
                             imageVector = if (!isLocalPreview) Icons.Default.CloudDone else Icons.Default.CloudSync,
                             contentDescription = "Статус синхронизации",
-                            tint = if (!isLocalPreview) Color(0xFF10B981) else MaterialTheme.colorScheme.onSurfaceVariant,
+                            tint = syncColor,
                             modifier = Modifier.size(16.dp)
                         )
                         if (lastSyncTime != null) {
@@ -514,8 +501,8 @@ private fun ShellUnifiedTopBar(
                             Text(
                                 text = lastSyncTime,
                                 style = MaterialTheme.typography.labelSmall,
-                                color = if (!isLocalPreview) Color(0xFF10B981) else MaterialTheme.colorScheme.onSurfaceVariant,
-                                fontWeight = FontWeight.Medium
+                                color = syncColor,
+                                fontWeight = FontWeight.SemiBold
                             )
                         }
                     }

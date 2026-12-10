@@ -51,6 +51,8 @@ import androidx.compose.ui.unit.dp
 import com.example.data.model.CustomWidget
 import com.example.data.model.ThemeCatalog
 import com.example.data.model.parseHexColor
+import com.example.ui.theme.LiquidGlassSurface
+import com.example.ui.theme.LiquidGlassTier
 import com.example.ui.theme.LocalAtelierColors
 
 @Composable
@@ -64,16 +66,17 @@ fun WorkshopWidgetSyncBar(
     modifier: Modifier = Modifier
 ) {
     val atelier = LocalAtelierColors.current
-    Surface(
-        shape = RoundedCornerShape(cornerDp.coerceAtLeast(4).dp),
-        color = atelier.surface.copy(alpha = 0.90f),
-        border = BorderStroke(1.dp, atelier.hairline),
+    LiquidGlassSurface(
+        tier = LiquidGlassTier.CARD,
+        shape = RoundedCornerShape(cornerDp.coerceAtLeast(14).dp),
+        accentColor = atelier.accent,
         modifier = modifier
             .fillMaxWidth()
-            .testTag("workshop_widget_sync_bar")
+            .testTag("workshop_widget_sync_bar"),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 8.dp)
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {

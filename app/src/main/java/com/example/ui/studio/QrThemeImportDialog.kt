@@ -68,6 +68,15 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.data.model.ParsedCrossPlatformTheme
 import com.example.data.model.ThemeCatalog
 import com.example.data.model.parseHexColor
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.text.style.TextOverflow
+import com.example.ui.theme.LiquidGlassChip
+import com.example.ui.theme.LiquidGlassDefaults
+import com.example.ui.theme.LiquidGlassIconBadge
+import com.example.ui.theme.LiquidGlassPillButton
+import com.example.ui.theme.LiquidGlassSurface
+import com.example.ui.theme.LiquidGlassTier
 import com.example.ui.theme.LocalAtelierColors
 import com.example.util.QrCodeDecoder
 import java.util.concurrent.Executors
@@ -122,73 +131,108 @@ fun QrThemeImportDialog(
         }
     }
 
+    val activeAccent = if (atelier.accent == Color.Unspecified) LiquidGlassDefaults.SignatureCobalt else atelier.accent
+
     Dialog(onDismissRequest = onDismiss) {
-        Surface(
-            shape = RoundedCornerShape(18.dp),
-            color = atelier.surface,
-            border = BorderStroke(1.2.dp, atelier.primary),
-            modifier = Modifier.fillMaxWidth().testTag("qr_theme_import_dialog")
+        LiquidGlassSurface(
+            tier = LiquidGlassTier.FLOATING,
+            shape = RoundedCornerShape(24.dp),
+            isDark = atelier.isDark,
+            accentColor = activeAccent,
+            modifier = Modifier.fillMaxWidth().testTag("qr_theme_import_dialog"),
+            contentPadding = PaddingValues(16.dp)
         ) {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Icon(Icons.Default.QrCodeScanner, contentDescription = null, tint = atelier.accent)
-                        Text("Импорт темы по QR", style = MaterialTheme.typography.titleMedium, color = atelier.ink, fontWeight = FontWeight.Bold)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.weight(1f)) {
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(activeAccent.copy(alpha = 0.16f))
+                                .border(BorderStroke(0.85.dp, activeAccent.copy(alpha = 0.45f)), RoundedCornerShape(12.dp)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(Icons.Default.QrCodeScanner, contentDescription = null, tint = activeAccent, modifier = Modifier.size(20.dp))
+                        }
+                        Text(
+                            text = "Импорт темы по QR",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = atelier.ink,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
-                    IconButton(onClick = onDismiss, modifier = Modifier.size(32.dp)) {
-                        Icon(Icons.Default.Close, contentDescription = "Закрыть", tint = atelier.ink)
-                    }
+                    LiquidGlassIconBadge(
+                        icon = Icons.Default.Close,
+                        contentDescription = "Закрыть",
+                        onClick = onDismiss,
+                        size = 48.dp,
+                        isDark = atelier.isDark,
+                        accentColor = activeAccent
+                    )
                 }
 
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
-                    FilterChip(
+                    LiquidGlassChip(
+                        label = "Камера",
                         selected = activeTab == 0,
                         onClick = { activeTab = 0 },
-                        label = { Text("Камера") },
-                        leadingIcon = { Icon(Icons.Default.CameraAlt, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                        modifier = Modifier.testTag("qr_tab_camera")
+                        icon = Icons.Default.CameraAlt,
+                        isDark = atelier.isDark,
+                        accentColor = activeAccent,
+                        modifier = Modifier.weight(1f).testTag("qr_tab_camera")
                     )
-                    FilterChip(
+                    LiquidGlassChip(
+                        label = "Фото",
                         selected = activeTab == 1,
                         onClick = { activeTab = 1 },
-                        label = { Text("Фото") },
-                        leadingIcon = { Icon(Icons.Default.PhotoLibrary, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                        modifier = Modifier.testTag("qr_tab_gallery")
+                        icon = Icons.Default.PhotoLibrary,
+                        isDark = atelier.isDark,
+                        accentColor = activeAccent,
+                        modifier = Modifier.weight(1f).testTag("qr_tab_gallery")
                     )
-                    FilterChip(
+                    LiquidGlassChip(
+                        label = "Код",
                         selected = activeTab == 2,
                         onClick = { activeTab = 2 },
-                        label = { Text("Код") },
-                        leadingIcon = { Icon(Icons.Default.ContentPaste, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                        modifier = Modifier.testTag("qr_tab_json")
+                        icon = Icons.Default.ContentPaste,
+                        isDark = atelier.isDark,
+                        accentColor = activeAccent,
+                        modifier = Modifier.weight(1f).testTag("qr_tab_json")
                     )
                 }
 
                 when (activeTab) {
                     0 -> {
                         if (!hasCameraPerm) {
-                            Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = atelier.background,
-                                border = BorderStroke(1.dp, atelier.hairline),
-                                modifier = Modifier.fillMaxWidth()
+                            LiquidGlassSurface(
+                                tier = LiquidGlassTier.CARD,
+                                shape = RoundedCornerShape(16.dp),
+                                isDark = atelier.isDark,
+                                accentColor = activeAccent,
+                                modifier = Modifier.fillMaxWidth(),
+                                contentPadding = PaddingValues(14.dp)
                             ) {
                                 Column(
-                                    modifier = Modifier.padding(14.dp),
-                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(10.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally
                                 ) {
                                     Text("Нужен доступ к камере для сканирования QR-кода темы", style = MaterialTheme.typography.bodySmall, color = atelier.ink)
-                                    Button(
+                                    LiquidGlassPillButton(
+                                        text = "Разрешить камеру",
                                         onClick = { cameraPermLauncher.launch(Manifest.permission.CAMERA) },
-                                        modifier = Modifier.testTag("qr_request_camera_button")
-                                    ) {
-                                        Text("Разрешить камеру")
-                                    }
+                                        primary = true,
+                                        height = 48.dp,
+                                        accentColor = activeAccent,
+                                        isDark = atelier.isDark,
+                                        modifier = Modifier.fillMaxWidth().testTag("qr_request_camera_button")
+                                    )
                                 }
                             }
                         } else if (parsedPreview == null) {
@@ -196,8 +240,8 @@ fun QrThemeImportDialog(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(210.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .border(1.5.dp, atelier.accent, RoundedCornerShape(12.dp))
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .border(1.5.dp, activeAccent, RoundedCornerShape(14.dp))
                             ) {
                                 CameraQrPreviewBox(
                                     lifecycleOwner = lifecycleOwner,
@@ -214,21 +258,24 @@ fun QrThemeImportDialog(
                         }
                     }
                     1 -> {
-                        OutlinedButton(
+                        LiquidGlassPillButton(
+                            text = "Выбрать скриншот QR из галереи",
                             onClick = {
                                 photoPickerLauncher.launch(
                                     PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
                                 )
                             },
+                            primary = false,
+                            icon = Icons.Default.PhotoLibrary,
+                            height = 48.dp,
+                            accentColor = activeAccent,
+                            isDark = atelier.isDark,
                             modifier = Modifier.fillMaxWidth().testTag("qr_pick_image_button")
-                        ) {
-                            Icon(Icons.Default.PhotoLibrary, contentDescription = null)
-                            Spacer(Modifier.width(8.dp))
-                            Text("Выбрать скриншот QR из галереи")
-                        }
+                        )
                     }
                     2 -> {
-                        OutlinedButton(
+                        LiquidGlassPillButton(
+                            text = "Вставить из буфера обмена",
                             onClick = {
                                 val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                                 val clip = cm.primaryClip?.getItemAt(0)?.coerceToText(context)?.toString().orEmpty()
@@ -241,12 +288,13 @@ fun QrThemeImportDialog(
                                     statusText = "Буфер обмена пуст"
                                 }
                             },
+                            primary = false,
+                            icon = Icons.Default.ContentPaste,
+                            height = 48.dp,
+                            accentColor = activeAccent,
+                            isDark = atelier.isDark,
                             modifier = Modifier.fillMaxWidth().testTag("qr_paste_clipboard_button")
-                        ) {
-                            Icon(Icons.Default.ContentPaste, contentDescription = null)
-                            Spacer(Modifier.width(8.dp))
-                            Text("Вставить из буфера обмена")
-                        }
+                        )
                         OutlinedTextField(
                             value = rawText,
                             onValueChange = {
@@ -289,10 +337,22 @@ fun QrThemeImportDialog(
                     }
                 }
 
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    TextButton(onClick = onDismiss) { Text("Отмена") }
-                    Button(
-                        enabled = parsedPreview != null,
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    LiquidGlassPillButton(
+                        text = "Отмена",
+                        onClick = onDismiss,
+                        primary = false,
+                        height = 48.dp,
+                        accentColor = activeAccent,
+                        isDark = atelier.isDark,
+                        modifier = Modifier.weight(1f)
+                    )
+                    LiquidGlassPillButton(
+                        text = "Применить тему",
                         onClick = {
                             parsedPreview?.let {
                                 onApplyParsedTheme(it)
@@ -300,12 +360,14 @@ fun QrThemeImportDialog(
                                 onDismiss()
                             }
                         },
-                        modifier = Modifier.testTag("qr_apply_imported_theme")
-                    ) {
-                        Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("Применить тему")
-                    }
+                        primary = true,
+                        icon = Icons.Default.Check,
+                        enabled = parsedPreview != null,
+                        height = 48.dp,
+                        accentColor = activeAccent,
+                        isDark = atelier.isDark,
+                        modifier = Modifier.weight(1.4f).testTag("qr_apply_imported_theme")
+                    )
                 }
             }
         }

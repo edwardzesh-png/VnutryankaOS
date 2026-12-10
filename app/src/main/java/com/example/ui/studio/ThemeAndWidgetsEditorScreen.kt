@@ -107,8 +107,15 @@ import com.example.data.model.colorToHex
 import com.example.data.model.parseHexColor
 import com.example.ui.launcher.lumiaGradientBrush
 import com.example.ui.launcher.resolveComposeIconShape
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.heightIn
 import com.example.ui.theme.DesignDirection
 import com.example.ui.theme.GoogleFontFamilies
+import com.example.ui.theme.LiquidGlassDefaults
+import com.example.ui.theme.LiquidGlassIconBadge
+import com.example.ui.theme.LiquidGlassPillButton
+import com.example.ui.theme.LiquidGlassSurface
+import com.example.ui.theme.LiquidGlassTier
 import com.example.ui.theme.LocalAtelierColors
 import com.example.ui.theme.LocalStudioTokens
 import com.example.ui.theme.StudioStyleId
@@ -374,15 +381,14 @@ fun ThemeAndWidgetsEditorScreen(
     }
 
     Scaffold(
-        containerColor = draftBackground,
+        containerColor = draftBackground.copy(alpha = 0.22f),
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         modifier = Modifier.fillMaxSize().testTag("theme_widgets_editor_screen")
     ) { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .statusBarsPadding()
-                .navigationBarsPadding()
         ) {
             // Header Bar
             EditorHeaderBar(
@@ -630,6 +636,7 @@ private fun EditorHeaderBar(
     onUndo: () -> Unit,
     onSave: () -> Unit
 ) {
+    val isDark = surfaceColor.luminance() < 0.45f
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -637,17 +644,15 @@ private fun EditorHeaderBar(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Surface(
+        LiquidGlassIconBadge(
+            icon = Icons.AutoMirrored.Filled.ArrowBack,
+            contentDescription = "Назад",
             onClick = onBack,
-            shape = RoundedCornerShape(8.dp),
-            color = surfaceColor,
-            border = BorderStroke(1.dp, inkColor.copy(alpha = 0.25f)),
-            modifier = Modifier.size(48.dp).testTag("theme_widgets_editor_back")
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Назад", tint = inkColor)
-            }
-        }
+            size = 48.dp,
+            isDark = isDark,
+            accentColor = accentColor,
+            modifier = Modifier.testTag("theme_widgets_editor_back")
+        )
 
         Column(modifier = Modifier.weight(1f)) {
             Text(
@@ -661,24 +666,27 @@ private fun EditorHeaderBar(
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.labelSmall,
-                color = inkColor.copy(alpha = 0.7f),
+                color = inkColor.copy(alpha = 0.72f),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
         }
 
         if (undoCount > 0) {
-            Surface(
+            LiquidGlassSurface(
+                tier = LiquidGlassTier.ELEVATED,
+                shape = CircleShape,
+                isDark = isDark,
+                accentColor = accentColor,
+                highlighted = true,
                 onClick = onUndo,
-                shape = RoundedCornerShape(8.dp),
-                color = surfaceColor,
-                border = BorderStroke(1.dp, accentColor),
-                modifier = Modifier.height(44.dp).testTag("theme_widgets_undo_button")
+                modifier = Modifier.height(48.dp).testTag("theme_widgets_undo_button"),
+                contentPadding = PaddingValues(horizontal = 12.dp)
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier = Modifier.align(Alignment.Center)
                 ) {
                     Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = "Отмена", tint = accentColor, modifier = Modifier.size(16.dp))
                     Text("($undoCount)", style = MaterialTheme.typography.labelMedium, color = inkColor)
@@ -686,17 +694,16 @@ private fun EditorHeaderBar(
             }
         }
 
-        Button(
+        LiquidGlassPillButton(
+            text = "DataStore",
             onClick = onSave,
-            colors = ButtonDefaults.buttonColors(containerColor = accentColor),
-            shape = RoundedCornerShape(8.dp),
-            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-            modifier = Modifier.height(44.dp).testTag("theme_widgets_save_datastore_button")
-        ) {
-            Icon(Icons.Default.Save, contentDescription = "Сохранить", tint = Color.White, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(6.dp))
-            Text("В DataStore", style = MaterialTheme.typography.labelMedium, color = Color.White, fontWeight = FontWeight.Bold)
-        }
+            primary = true,
+            icon = Icons.Default.Save,
+            height = 48.dp,
+            accentColor = accentColor,
+            isDark = isDark,
+            modifier = Modifier.width(128.dp).testTag("theme_widgets_save_datastore_button")
+        )
     }
 }
 
@@ -728,15 +735,15 @@ private fun LivePreviewLauncherDesk(
     val fontFamily = GoogleFontFamilies.byKey(fontKey)
     val composeShape: Shape = resolveComposeIconShape(iconShape)
 
-    Card(
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = surfaceColor),
-        border = BorderStroke(1.5.dp, inkColor.copy(alpha = 0.2f)),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-        modifier = Modifier.fillMaxWidth().testTag("theme_widgets_live_preview_card")
+    LiquidGlassSurface(
+        tier = LiquidGlassTier.ELEVATED,
+        shape = RoundedCornerShape(20.dp),
+        isDark = darkMode,
+        accentColor = accentColor,
+        modifier = Modifier.fillMaxWidth().testTag("theme_widgets_live_preview_card"),
+        contentPadding = PaddingValues(14.dp)
     ) {
         Column(
-            modifier = Modifier.padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             // Desk Status Bar
@@ -1032,43 +1039,50 @@ private fun EditorTabsSelector(
         Triple(3, "Виджеты", Icons.Default.Widgets)
     )
 
-    Surface(
-        shape = RoundedCornerShape(12.dp),
-        color = surfaceColor,
-        border = BorderStroke(1.dp, inkColor.copy(alpha = 0.2f)),
-        modifier = Modifier.fillMaxWidth()
+    val isDark = surfaceColor.luminance() < 0.45f
+    LiquidGlassSurface(
+        tier = LiquidGlassTier.SUBTLE,
+        shape = CircleShape,
+        isDark = isDark,
+        accentColor = accentColor,
+        modifier = Modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(4.dp)
     ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(4.dp),
-            horizontalArrangement = Arrangement.SpaceBetween
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             tabs.forEach { (idx, title, icon) ->
                 val active = selectedTab == idx
-                Surface(
+                LiquidGlassSurface(
+                    tier = if (active) LiquidGlassTier.ELEVATED else LiquidGlassTier.SUBTLE,
+                    shape = CircleShape,
+                    isDark = isDark,
+                    accentColor = accentColor,
+                    highlighted = active,
                     onClick = { onSelectTab(idx) },
-                    shape = RoundedCornerShape(8.dp),
-                    color = if (active) accentColor else Color.Transparent,
-                    modifier = Modifier.weight(1f).height(40.dp).testTag("editor_tab_$idx")
+                    modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("editor_tab_$idx"),
+                    contentPadding = PaddingValues(horizontal = 4.dp, vertical = 10.dp)
                 ) {
                     Row(
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier.align(Alignment.Center),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.Center
                     ) {
                         Icon(
                             imageVector = icon,
                             contentDescription = title,
-                            tint = if (active) Color.White else inkColor.copy(alpha = 0.7f),
-                            modifier = Modifier.size(16.dp)
+                            tint = if (active) accentColor else inkColor.copy(alpha = 0.72f),
+                            modifier = Modifier.size(15.dp)
                         )
                         Spacer(Modifier.width(4.dp))
                         Text(
                             text = title,
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                            color = if (active) Color.White else inkColor
+                            color = inkColor,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
@@ -1103,14 +1117,15 @@ private fun ColorsEditorSection(
     inkColor: Color,
     surfaceColor: Color
 ) {
-    Card(
-        shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(containerColor = surfaceColor),
-        border = BorderStroke(1.dp, inkColor.copy(alpha = 0.2f)),
-        modifier = Modifier.fillMaxWidth()
+    LiquidGlassSurface(
+        tier = LiquidGlassTier.CARD,
+        shape = RoundedCornerShape(18.dp),
+        isDark = darkMode,
+        accentColor = parseHexColor(accentHex, LiquidGlassDefaults.SignatureCobalt),
+        modifier = Modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(14.dp)
     ) {
         Column(
-            modifier = Modifier.padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Text(
@@ -1292,14 +1307,16 @@ private fun TypographyEditorSection(
     surfaceColor: Color,
     accentColor: Color
 ) {
-    Card(
-        shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(containerColor = surfaceColor),
-        border = BorderStroke(1.dp, inkColor.copy(alpha = 0.2f)),
-        modifier = Modifier.fillMaxWidth()
+    val isDark = surfaceColor.luminance() < 0.45f
+    LiquidGlassSurface(
+        tier = LiquidGlassTier.CARD,
+        shape = RoundedCornerShape(18.dp),
+        isDark = isDark,
+        accentColor = accentColor,
+        modifier = Modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(14.dp)
     ) {
         Column(
-            modifier = Modifier.padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Text(
@@ -1416,14 +1433,16 @@ private fun IconPacksEditorSection(
     surfaceColor: Color,
     accentColor: Color
 ) {
-    Card(
-        shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(containerColor = surfaceColor),
-        border = BorderStroke(1.dp, inkColor.copy(alpha = 0.2f)),
-        modifier = Modifier.fillMaxWidth()
+    val isDark = surfaceColor.luminance() < 0.45f
+    LiquidGlassSurface(
+        tier = LiquidGlassTier.CARD,
+        shape = RoundedCornerShape(18.dp),
+        isDark = isDark,
+        accentColor = accentColor,
+        modifier = Modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(14.dp)
     ) {
         Column(
-            modifier = Modifier.padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Text(
@@ -1606,14 +1625,16 @@ private fun WidgetsEditorSection(
     accentColor: Color,
     primaryColor: Color
 ) {
-    Card(
-        shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(containerColor = surfaceColor),
-        border = BorderStroke(1.dp, inkColor.copy(alpha = 0.2f)),
-        modifier = Modifier.fillMaxWidth()
+    val isDark = surfaceColor.luminance() < 0.45f
+    LiquidGlassSurface(
+        tier = LiquidGlassTier.CARD,
+        shape = RoundedCornerShape(18.dp),
+        isDark = isDark,
+        accentColor = accentColor,
+        modifier = Modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(14.dp)
     ) {
         Column(
-            modifier = Modifier.padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Text(
@@ -1731,14 +1752,17 @@ private fun SaveAndApplyCard(
     surfaceColor: Color,
     accentColor: Color
 ) {
-    Card(
-        shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(containerColor = surfaceColor),
-        border = BorderStroke(1.5.dp, accentColor),
-        modifier = Modifier.fillMaxWidth().testTag("theme_widgets_save_banner")
+    val isDark = surfaceColor.luminance() < 0.45f
+    LiquidGlassSurface(
+        tier = LiquidGlassTier.ELEVATED,
+        shape = RoundedCornerShape(18.dp),
+        isDark = isDark,
+        accentColor = accentColor,
+        highlighted = true,
+        modifier = Modifier.fillMaxWidth().testTag("theme_widgets_save_banner"),
+        contentPadding = PaddingValues(16.dp)
     ) {
         Column(
-            modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Row(
@@ -1748,9 +1772,10 @@ private fun SaveAndApplyCard(
             ) {
                 Box(
                     modifier = Modifier
-                        .size(36.dp)
-                        .clip(CircleShape)
-                        .background(accentColor.copy(alpha = 0.15f)),
+                        .size(38.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(accentColor.copy(alpha = 0.16f))
+                        .border(BorderStroke(0.85.dp, accentColor.copy(alpha = 0.45f)), RoundedCornerShape(12.dp)),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(Icons.Default.Save, contentDescription = "DataStore", tint = accentColor, modifier = Modifier.size(20.dp))
@@ -1774,26 +1799,27 @@ private fun SaveAndApplyCard(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                OutlinedButton(
+                LiquidGlassPillButton(
+                    text = "Сброс",
                     onClick = onReset,
-                    shape = RoundedCornerShape(8.dp),
-                    modifier = Modifier.weight(1f).height(46.dp).testTag("theme_widgets_reset_button")
-                ) {
-                    Icon(Icons.Default.RestartAlt, contentDescription = "Сбросить", modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("Сброс", style = MaterialTheme.typography.labelMedium)
-                }
+                    primary = false,
+                    icon = Icons.Default.RestartAlt,
+                    height = 48.dp,
+                    accentColor = accentColor,
+                    isDark = isDark,
+                    modifier = Modifier.weight(1f).testTag("theme_widgets_reset_button")
+                )
 
-                Button(
+                LiquidGlassPillButton(
+                    text = "Применить в лаунчере",
                     onClick = onSaveToDataStore,
-                    colors = ButtonDefaults.buttonColors(containerColor = accentColor),
-                    shape = RoundedCornerShape(8.dp),
-                    modifier = Modifier.weight(1.8f).height(46.dp).testTag("theme_widgets_save_datastore_main")
-                ) {
-                    Icon(Icons.Default.Check, contentDescription = "Применить", tint = Color.White, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("Применить в лаунчере", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = Color.White)
-                }
+                    primary = true,
+                    icon = Icons.Default.Check,
+                    height = 48.dp,
+                    accentColor = accentColor,
+                    isDark = isDark,
+                    modifier = Modifier.weight(1.7f).testTag("theme_widgets_save_datastore_main")
+                )
             }
         }
     }

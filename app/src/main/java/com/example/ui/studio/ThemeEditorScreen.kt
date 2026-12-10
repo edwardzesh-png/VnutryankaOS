@@ -11,13 +11,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -75,6 +75,10 @@ import com.example.ui.launcher.MetroOptionTileChip
 import com.example.ui.launcher.PaletteOfTheDayCard
 import com.example.ui.launcher.lumiaGradientBrush
 import com.example.ui.launcher.resolveComposeIconShape
+import com.example.ui.theme.LiquidGlassIconBadge
+import com.example.ui.theme.LiquidGlassPillButton
+import com.example.ui.theme.LiquidGlassSurface
+import com.example.ui.theme.LiquidGlassTier
 import com.example.ui.theme.LocalAtelierColors
 import com.example.ui.theme.StudioStyleId
 
@@ -197,14 +201,13 @@ fun ThemeEditorScreen(
     }
 
     Scaffold(
-        containerColor = atelier.background
+        containerColor = Color.Transparent,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0)
     ) { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .statusBarsPadding()
-                .navigationBarsPadding()
                 .testTag("theme_editor_screen")
         ) {
             // Header
@@ -215,17 +218,12 @@ fun ThemeEditorScreen(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Surface(
+                LiquidGlassIconBadge(
+                    icon = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = "Назад",
                     onClick = onBack,
-                    shape = RoundedCornerShape(cornerDp.dp),
-                    color = atelier.surface,
-                    border = BorderStroke(1.dp, atelier.ink),
-                    modifier = Modifier.size(48.dp).testTag("theme_editor_back")
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Назад", tint = atelier.ink)
-                    }
-                }
+                    modifier = Modifier.testTag("theme_editor_back")
+                )
                 Column(modifier = Modifier.weight(1f)) {
                     Text("редактор темы (DataStore)", style = MaterialTheme.typography.headlineSmall, color = atelier.ink)
                     Text(
@@ -236,15 +234,15 @@ fun ThemeEditorScreen(
                     )
                 }
                 if (undoCount > 0) {
-                    Surface(
+                    LiquidGlassSurface(
+                        tier = LiquidGlassTier.CARD,
+                        shape = RoundedCornerShape(14.dp),
+                        highlighted = true,
                         onClick = onUndoCustomization,
-                        shape = RoundedCornerShape(cornerDp.dp),
-                        color = atelier.surface,
-                        border = BorderStroke(1.dp, atelier.accent),
-                        modifier = Modifier.height(42.dp).testTag("theme_editor_undo_button")
+                        modifier = Modifier.heightIn(min = 48.dp).testTag("theme_editor_undo_button"),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
@@ -396,13 +394,13 @@ fun ThemeEditorScreen(
 
                 // Dark/Light Mode + Slot Picker
                 item {
-                    Surface(
-                        shape = RoundedCornerShape(cornerDp.dp),
-                        color = atelier.surface,
-                        border = BorderStroke(1.dp, atelier.hairline),
-                        modifier = Modifier.fillMaxWidth()
+                    LiquidGlassSurface(
+                        tier = LiquidGlassTier.CARD,
+                        shape = RoundedCornerShape(18.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                        contentPadding = PaddingValues(14.dp)
                     ) {
-                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -449,13 +447,13 @@ fun ThemeEditorScreen(
 
                 // Swatches + RGB Sliders for Active Slot
                 item {
-                    Surface(
-                        shape = RoundedCornerShape(cornerDp.dp),
-                        color = atelier.surface,
-                        border = BorderStroke(1.dp, atelier.hairline),
-                        modifier = Modifier.fillMaxWidth()
+                    LiquidGlassSurface(
+                        tier = LiquidGlassTier.CARD,
+                        shape = RoundedCornerShape(18.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                        contentPadding = PaddingValues(14.dp)
                     ) {
-                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -543,7 +541,12 @@ fun ThemeEditorScreen(
                 // Apply Globally (DataStore) & Optional Cloud Preset Save
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Button(
+                        LiquidGlassPillButton(
+                            text = "Применить и сохранить в DataStore",
+                            icon = Icons.Default.Check,
+                            primary = true,
+                            accentColor = draftPrimary,
+                            height = 52.dp,
                             onClick = {
                                 onSaveGlobalPalette(
                                     primaryHex,
@@ -554,35 +557,27 @@ fun ThemeEditorScreen(
                                     darkMode
                                 )
                             },
-                            shape = RoundedCornerShape(cornerDp.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = draftPrimary),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(52.dp)
                                 .testTag("theme_editor_apply_button")
-                        ) {
-                            Icon(Icons.Default.Check, contentDescription = null)
-                            Spacer(Modifier.width(8.dp))
-                            Text(
-                                text = "Применить и сохранить в DataStore",
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
+                        )
 
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedButton(
+                            LiquidGlassPillButton(
+                                text = "Сбросить",
+                                icon = Icons.Default.RestartAlt,
+                                primary = false,
+                                height = 48.dp,
                                 onClick = {
                                     onSaveGlobalPalette("", "", "", "", "", baseTheme.darkByDefault)
                                 },
-                                shape = RoundedCornerShape(cornerDp.dp),
-                                modifier = Modifier.weight(1f).height(48.dp).testTag("theme_editor_reset_button")
-                            ) {
-                                Icon(Icons.Default.RestartAlt, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(Modifier.width(6.dp))
-                                Text("Сбросить")
-                            }
-                            OutlinedButton(
+                                modifier = Modifier.weight(1f).testTag("theme_editor_reset_button")
+                            )
+                            LiquidGlassPillButton(
+                                text = "В облако",
+                                icon = Icons.Default.Save,
+                                primary = false,
+                                height = 48.dp,
                                 onClick = {
                                     onSaveGlobalPalette(primaryHex, accentHex, backgroundHex, surfaceHex, inkHex, darkMode)
                                     onSaveAsCloudPreset(
@@ -599,13 +594,8 @@ fun ThemeEditorScreen(
                                         )
                                     )
                                 },
-                                shape = RoundedCornerShape(cornerDp.dp),
-                                modifier = Modifier.weight(1f).height(48.dp)
-                            ) {
-                                Icon(Icons.Default.Save, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(Modifier.width(6.dp))
-                                Text("В облако")
-                            }
+                                modifier = Modifier.weight(1f)
+                            )
                         }
 
                         OutlinedTextField(
@@ -613,19 +603,18 @@ fun ThemeEditorScreen(
                             onValueChange = { presetName = it },
                             label = { Text("Название пресета для облака / Палитры дня") },
                             singleLine = true,
-                            shape = RoundedCornerShape(cornerDp.dp),
+                            shape = RoundedCornerShape(14.dp),
                             modifier = Modifier.fillMaxWidth()
                         )
 
-                        OutlinedButton(
+                        LiquidGlassPillButton(
+                            text = "Подобрать цвета из обоев (Monet Ателье)",
+                            icon = Icons.Default.Wallpaper,
+                            primary = false,
+                            height = 48.dp,
                             onClick = onApplyMonetFromWallpaper,
-                            shape = RoundedCornerShape(cornerDp.dp),
-                            modifier = Modifier.fillMaxWidth().height(48.dp).testTag("theme_editor_monet_button")
-                        ) {
-                            Icon(Icons.Default.Wallpaper, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text("Подобрать цвета из обоев (Monet Ателье)")
-                        }
+                            modifier = Modifier.fillMaxWidth().testTag("theme_editor_monet_button")
+                        )
                     }
                 }
 
@@ -653,14 +642,13 @@ fun ThemeEditorScreen(
                     val qrPayload = remember(primaryHex, accentHex, backgroundHex, surfaceHex, inkHex, darkMode, baseTheme.id) {
                         "vnutryanka://theme?base=${baseTheme.id}&dark=$darkMode&p=$primaryHex&a=$accentHex&bg=$backgroundHex&s=$surfaceHex&ink=$inkHex"
                     }
-                    Surface(
-                        shape = RoundedCornerShape(cornerDp.dp),
-                        color = atelier.surface,
-                        border = BorderStroke(1.dp, atelier.hairline),
-                        modifier = Modifier.fillMaxWidth().testTag("theme_editor_qr_card")
+                    LiquidGlassSurface(
+                        tier = LiquidGlassTier.CARD,
+                        shape = RoundedCornerShape(18.dp),
+                        modifier = Modifier.fillMaxWidth().testTag("theme_editor_qr_card"),
+                        contentPadding = PaddingValues(14.dp)
                     ) {
                         Row(
-                            modifier = Modifier.padding(14.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(14.dp)
                         ) {

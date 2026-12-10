@@ -745,11 +745,17 @@ class LauncherViewModel(
 
     fun setIconShape(shape: IconShapeOption) {
         pushUndoSnapshot("Форма иконок")
+        viewModelScope.launch {
+            localPrefs.saveThemeAndWidgetsConfig(iconShape = shape.name)
+        }
         updateProfileField("iconShape", shape.name)
     }
 
     fun setFontStyle(fontKey: String) {
         pushUndoSnapshot("Шрифт")
+        viewModelScope.launch {
+            localPrefs.saveThemeAndWidgetsConfig(fontFamilyKey = fontKey)
+        }
         updateProfileField("fontStyle", fontKey)
     }
 
@@ -923,6 +929,19 @@ class LauncherViewModel(
                 securityOnboardingShown = true
             )
             _statusBanner.value = if (enabled) "Вход по биометрии включён" else "Вход по биометрии отключён"
+        }
+    }
+
+    fun setLockOnLaunchEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            localPrefs.saveLockOnLaunchEnabled(enabled)
+            _statusBanner.value = if (enabled) "Блокировка при входе включена" else "Блокировка при входе отключена"
+        }
+    }
+
+    fun setLocalOfflineMode(enabled: Boolean) {
+        viewModelScope.launch {
+            localPrefs.saveLocalOfflineMode(enabled)
         }
     }
 

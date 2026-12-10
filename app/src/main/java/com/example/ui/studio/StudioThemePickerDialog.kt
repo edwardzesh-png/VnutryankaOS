@@ -53,6 +53,12 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.data.local.LocalCachedSettings
 import com.example.data.model.parseHexColor
+import com.example.ui.theme.LiquidGlassDefaults
+import com.example.ui.theme.LiquidGlassIconBadge
+import com.example.ui.theme.LiquidGlassPillButton
+import com.example.ui.theme.LiquidGlassSurface
+import com.example.ui.theme.LiquidGlassTier
+import com.example.ui.theme.LocalAtelierColors
 import com.example.ui.theme.LocalStudioTokens
 import com.example.ui.theme.StudioChromePalette
 import com.example.ui.theme.StudioDesignCatalog
@@ -67,21 +73,25 @@ fun StudioDesign2EntryBanner(
     modifier: Modifier = Modifier
 ) {
     val tokens = LocalStudioTokens.current
+    val atelier = LocalAtelierColors.current
+    val isDark = darkMode || atelier.isDark
+    val activeAccent = if (atelier.accent == Color.Unspecified) LiquidGlassDefaults.SignatureCobalt else atelier.accent
     val activeStyle = StudioStyleId.fromRawOrNull(metro.studioStyleId)
     val activePalette = StudioDesignCatalog.paletteById(metro.studioChromePaletteId)
-    val cardShape = RoundedCornerShape(tokens.cardRadiusDp.dp)
+    val cardShape = RoundedCornerShape(tokens.cardRadiusDp.coerceAtLeast(18).dp)
 
-    Surface(
+    LiquidGlassSurface(
+        tier = LiquidGlassTier.ELEVATED,
         shape = cardShape,
-        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = if (tokens.isActive) 1f else 0.6f),
-        border = BorderStroke(tokens.borderWidthDp.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.7f)),
-        tonalElevation = tokens.elevationDp.dp,
+        isDark = isDark,
+        accentColor = activeAccent,
+        highlighted = tokens.isActive,
         modifier = modifier
             .fillMaxWidth()
-            .testTag("studio_design2_banner")
+            .testTag("studio_design2_banner"),
+        contentPadding = PaddingValues(14.dp)
     ) {
         Column(
-            modifier = Modifier.padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Row(
@@ -91,19 +101,29 @@ fun StudioDesign2EntryBanner(
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                     modifier = Modifier.weight(1f)
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.AutoAwesome,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary
-                    )
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(activeAccent.copy(alpha = if (isDark) 0.22f else 0.14f))
+                            .border(BorderStroke(0.85.dp, activeAccent.copy(alpha = 0.45f)), RoundedCornerShape(12.dp)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.AutoAwesome,
+                            contentDescription = null,
+                            tint = if (isDark) Color(0xFF93C5FD) else activeAccent,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
                     Column {
                         Text(
                             text = "Studio Design System 2.0",
                             style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                            color = if (isDark) Color(0xFFF1F5F9) else Color(0xFF0F172A),
                             fontWeight = FontWeight.Bold
                         )
                         val subtitle = when {
@@ -116,23 +136,26 @@ fun StudioDesign2EntryBanner(
                         Text(
                             text = subtitle,
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.82f),
+                            color = if (isDark) Color(0xFF94A3B8) else Color(0xFF475569),
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
                 if (tokens.isActive) {
-                    Surface(
-                        shape = RoundedCornerShape(tokens.chipRadiusDp.dp),
-                        color = MaterialTheme.colorScheme.primary
+                    LiquidGlassSurface(
+                        tier = LiquidGlassTier.SUBTLE,
+                        shape = CircleShape,
+                        isDark = isDark,
+                        accentColor = activeAccent,
+                        highlighted = true
                     ) {
                         Text(
                             text = "2.0 ON",
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onPrimary,
+                            color = if (isDark) Color.White else activeAccent,
                             fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                         )
                     }
                 }
@@ -143,33 +166,29 @@ fun StudioDesign2EntryBanner(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Button(
+                LiquidGlassPillButton(
+                    text = "Выбрать стиль 2.0 и палитру",
                     onClick = onOpenPicker,
-                    shape = RoundedCornerShape(tokens.chipRadiusDp.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary
-                    ),
+                    primary = true,
+                    icon = Icons.Default.Palette,
+                    height = 48.dp,
+                    accentColor = activeAccent,
+                    isDark = isDark,
                     modifier = Modifier
                         .weight(1f)
-                        .heightIn(min = 48.dp)
                         .testTag("open_studio_design2_picker")
-                ) {
-                    Icon(Icons.Default.Palette, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text("Выбрать стиль 2.0 и палитру")
-                }
+                )
 
                 if (tokens.isActive) {
-                    OutlinedButton(
+                    LiquidGlassIconBadge(
+                        icon = Icons.Default.RestartAlt,
+                        contentDescription = "Сбросить стиль 2.0",
                         onClick = onResetDesign2,
-                        shape = RoundedCornerShape(tokens.chipRadiusDp.dp),
-                        modifier = Modifier
-                            .heightIn(min = 48.dp)
-                            .testTag("reset_studio_design2_button")
-                    ) {
-                        Icon(Icons.Default.RestartAlt, contentDescription = "Сбросить стиль 2.0", modifier = Modifier.size(18.dp))
-                    }
+                        size = 48.dp,
+                        isDark = isDark,
+                        accentColor = activeAccent,
+                        modifier = Modifier.testTag("reset_studio_design2_button")
+                    )
                 }
             }
         }
@@ -196,14 +215,17 @@ fun StudioThemePickerDialog(
         isDark = darkMode
     )
 
+    val activeAccent = if (LocalAtelierColors.current.accent == Color.Unspecified) LiquidGlassDefaults.SignatureCobalt else LocalAtelierColors.current.accent
+
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
-        Surface(
-            shape = RoundedCornerShape(previewStyle.cardRadiusDp.dp),
-            color = MaterialTheme.colorScheme.surface,
-            border = BorderStroke(previewStyle.borderWidthDp.dp, MaterialTheme.colorScheme.outline),
+        LiquidGlassSurface(
+            tier = LiquidGlassTier.FLOATING,
+            shape = RoundedCornerShape(previewStyle.cardRadiusDp.coerceAtLeast(22).dp),
+            isDark = darkMode,
+            accentColor = activeAccent,
             modifier = Modifier
                 .fillMaxWidth(0.94f)
                 .heightIn(max = 680.dp)
@@ -221,20 +243,23 @@ fun StudioThemePickerDialog(
                         Text(
                             text = "Studio Design System 2.0",
                             style = MaterialTheme.typography.titleLarge,
-                            color = MaterialTheme.colorScheme.onSurface
+                            color = if (darkMode) Color(0xFFF1F5F9) else Color(0xFF0F172A)
                         )
                         Text(
                             text = "4 стиля · 16 Chrome-палитр · без чистого #000000",
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = if (darkMode) Color(0xFF94A3B8) else Color(0xFF475569)
                         )
                     }
-                    IconButton(
+                    LiquidGlassIconBadge(
+                        icon = Icons.Default.Close,
+                        contentDescription = "Закрыть",
                         onClick = onDismiss,
-                        modifier = Modifier.size(48.dp).testTag("close_studio_picker")
-                    ) {
-                        Icon(Icons.Default.Close, contentDescription = "Закрыть")
-                    }
+                        size = 48.dp,
+                        isDark = darkMode,
+                        accentColor = activeAccent,
+                        modifier = Modifier.testTag("close_studio_picker")
+                    )
                 }
 
                 LazyColumn(
@@ -249,44 +274,47 @@ fun StudioThemePickerDialog(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Surface(
+                            LiquidGlassSurface(
+                                tier = LiquidGlassTier.CARD,
+                                shape = RoundedCornerShape(previewStyle.chipRadiusDp.coerceAtLeast(14).dp),
+                                isDark = darkMode,
+                                accentColor = activeAccent,
                                 onClick = onToggleDarkMode,
-                                shape = RoundedCornerShape(previewStyle.chipRadiusDp.dp),
-                                color = MaterialTheme.colorScheme.surfaceVariant,
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)),
                                 modifier = Modifier
                                     .weight(1f)
                                     .heightIn(min = 48.dp)
-                                    .testTag("studio_picker_toggle_dark")
+                                    .testTag("studio_picker_toggle_dark"),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                    modifier = Modifier.fillMaxWidth(),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.Center
                                 ) {
                                     Icon(
                                         imageVector = if (darkMode) Icons.Default.DarkMode else Icons.Default.LightMode,
                                         contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary,
+                                        tint = activeAccent,
                                         modifier = Modifier.size(18.dp)
                                     )
                                     Spacer(Modifier.width(8.dp))
                                     Text(
                                         text = if (darkMode) "Ночной (Soft-Dark)" else "Дневной (Light)",
                                         style = MaterialTheme.typography.labelLarge,
-                                        color = MaterialTheme.colorScheme.onSurface
+                                        color = if (darkMode) Color(0xFFF1F5F9) else Color(0xFF0F172A)
                                     )
                                 }
                             }
 
                             if (tokens.isActive) {
-                                OutlinedButton(
+                                LiquidGlassPillButton(
+                                    text = "Классика",
                                     onClick = onResetToClassic,
-                                    shape = RoundedCornerShape(previewStyle.chipRadiusDp.dp),
-                                    modifier = Modifier.heightIn(min = 48.dp)
-                                ) {
-                                    Text("Классика")
-                                }
+                                    primary = false,
+                                    height = 48.dp,
+                                    accentColor = activeAccent,
+                                    isDark = darkMode
+                                )
                             }
                         }
                     }
@@ -379,21 +407,20 @@ fun StudioThemePickerDialog(
                     items(StudioStyleId.entries, key = { it.name }) { style ->
                         val selected = activeStyle == style
                         val scheme = StudioDesignCatalog.resolveHexScheme(style, null, darkMode)
-                        Surface(
+                        LiquidGlassSurface(
+                            tier = if (selected) LiquidGlassTier.ELEVATED else LiquidGlassTier.CARD,
+                            shape = RoundedCornerShape(style.cardRadiusDp.coerceAtLeast(16).dp),
+                            isDark = darkMode,
+                            accentColor = activeAccent,
+                            highlighted = selected,
                             onClick = { onSelectStyle(style) },
-                            shape = RoundedCornerShape(style.cardRadiusDp.dp),
-                            color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
-                            border = BorderStroke(
-                                if (selected) 2.dp else style.borderWidthDp.dp,
-                                if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)
-                            ),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .heightIn(min = 48.dp)
-                                .testTag("studio_style_${style.name}")
+                                .testTag("studio_style_${style.name}"),
+                            contentPadding = PaddingValues(12.dp)
                         ) {
                             Column(
-                                modifier = Modifier.padding(12.dp),
                                 verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 Row(
@@ -404,20 +431,20 @@ fun StudioThemePickerDialog(
                                     Text(
                                         text = style.title,
                                         style = MaterialTheme.typography.titleMedium,
-                                        color = MaterialTheme.colorScheme.onSurface,
+                                        color = if (darkMode) Color(0xFFF1F5F9) else Color(0xFF0F172A),
                                         fontWeight = FontWeight.Bold
                                     )
                                     Text(
                                         text = if (selected) "АКТИВЕН" else style.tag,
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.primary,
+                                        color = if (selected) activeAccent else if (darkMode) Color(0xFF94A3B8) else Color(0xFF475569),
                                         fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
                                     )
                                 }
                                 Text(
                                     text = style.description,
                                     style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = if (darkMode) Color(0xFFCBD5E1) else Color(0xFF334155)
                                 )
                                 Row(
                                     horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -443,7 +470,7 @@ fun StudioThemePickerDialog(
                                     Text(
                                         text = "R:${style.cardRadiusDp}dp · B:${style.borderWidthDp}dp · E:${style.elevationDp}dp",
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        color = if (darkMode) Color(0xFF94A3B8) else Color(0xFF475569)
                                     )
                                 }
                             }
@@ -460,13 +487,13 @@ fun StudioThemePickerDialog(
                             Text(
                                 text = "16 палитр Chrome-кружков",
                                 style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSurface
+                                color = if (darkMode) Color(0xFFF1F5F9) else Color(0xFF0F172A)
                             )
                             TextButton(
                                 onClick = { onSelectChromePalette("") },
                                 modifier = Modifier.heightIn(min = 48.dp)
                             ) {
-                                Text("База стиля")
+                                Text("База стиля", color = activeAccent)
                             }
                         }
                     }
@@ -493,13 +520,15 @@ fun StudioThemePickerDialog(
                         .padding(horizontal = 16.dp, vertical = 10.dp),
                     horizontalArrangement = Arrangement.End
                 ) {
-                    Button(
+                    LiquidGlassPillButton(
+                        text = "Готово",
                         onClick = onDismiss,
-                        shape = RoundedCornerShape(previewStyle.chipRadiusDp.dp),
-                        modifier = Modifier.heightIn(min = 48.dp).testTag("studio_picker_done")
-                    ) {
-                        Text("Готово")
-                    }
+                        primary = true,
+                        height = 48.dp,
+                        accentColor = activeAccent,
+                        isDark = darkMode,
+                        modifier = Modifier.testTag("studio_picker_done")
+                    )
                 }
             }
         }

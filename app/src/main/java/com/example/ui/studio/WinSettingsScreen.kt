@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -33,11 +34,13 @@ import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material.icons.automirrored.rounded.Login
 import androidx.compose.material.icons.filled.AccessibilityNew
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.BatterySaver
 import androidx.compose.material.icons.filled.Brush
+import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.CloudSync
 import androidx.compose.material.icons.filled.ColorLens
 import androidx.compose.material.icons.filled.DarkMode
@@ -67,15 +70,11 @@ import androidx.compose.material.icons.filled.Flip
 import androidx.compose.material.icons.filled.Vibration
 import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -93,9 +92,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.fragment.app.FragmentActivity
 import com.example.data.local.LocalCachedSettings
-import com.example.data.model.AppIconOverride
 import com.example.data.model.CloudBackup
 import com.example.data.model.DesktopLayoutMode
 import com.example.data.model.DesktopTransitionStyle
@@ -117,6 +114,15 @@ import com.example.system.SystemIntegrationHelper
 import com.example.ui.common.BiometricAuthHelper
 import com.example.ui.common.ShareApkDialog
 import com.example.ui.common.VnutryankaAuthorSignature
+import com.example.ui.common.findFragmentActivity
+import com.example.ui.theme.LiquidGlassActionCard
+import com.example.ui.theme.LiquidGlassChip
+import com.example.ui.theme.LiquidGlassDefaults
+import com.example.ui.theme.LiquidGlassIconBadge
+import com.example.ui.theme.LiquidGlassPillButton
+import com.example.ui.theme.LiquidGlassSurface
+import com.example.ui.theme.LiquidGlassSwitchCard
+import com.example.ui.theme.LiquidGlassTier
 import com.example.ui.theme.LocalAtelierColors
 
 private enum class WinSettingsCategory(
@@ -167,6 +173,7 @@ fun WinSettingsScreen(
     onApplyMonetFromWallpaper: () -> Unit = {},
     onSetCustomPinCode: (String) -> Unit,
     onSetBiometricEnabled: (Boolean) -> Unit,
+    onSetLockOnLaunchEnabled: (Boolean) -> Unit = {},
     onSwitchToGoogleSignIn: () -> Unit,
     onNotify: (String) -> Unit,
     backupsState: UiState<List<CloudBackup>> = UiState.Success(emptyList()),
@@ -182,6 +189,8 @@ fun WinSettingsScreen(
     ) -> Unit = { _, _, _, _, _ -> }
 ) {
     val atelier = LocalAtelierColors.current
+    val isDark = atelier.isDark
+    val glassAccent = LiquidGlassDefaults.SignatureCobalt
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     var selectedCategory by remember { mutableStateOf(WinSettingsCategory.PERSONALIZATION) }
@@ -189,10 +198,12 @@ fun WinSettingsScreen(
     var showShareApkDialog by remember { mutableStateOf(false) }
 
     var sysStatus by remember { mutableStateOf(SystemIntegrationHelper.inspect(context)) }
+    var bioReady by remember { mutableStateOf(BiometricAuthHelper.canUseBiometric(context)) }
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 sysStatus = SystemIntegrationHelper.inspect(context)
+                bioReady = BiometricAuthHelper.canUseBiometric(context)
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -220,7 +231,7 @@ fun WinSettingsScreen(
     }
 
     Scaffold(
-        containerColor = atelier.background
+        containerColor = Color.Transparent
     ) { innerPadding ->
         BoxWithConstraints(
             modifier = Modifier
@@ -234,151 +245,163 @@ fun WinSettingsScreen(
             val sidebarWidth = if (isWide) 230.dp else 148.dp
 
             Column(modifier = Modifier.fillMaxSize()) {
-                // Header matching Screenshot 1 (Blue Back button, Параметры, Guide/Reset/Share/Hub circles)
-                Row(
+                // Floating Liquid Glass Header
+                LiquidGlassSurface(
+                    tier = LiquidGlassTier.FLOATING,
+                    shape = RoundedCornerShape(22.dp),
+                    isDark = isDark,
+                    accentColor = glassAccent,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(atelier.surface)
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        MetroButtonTooltipBox("Назад", "Вернуться на рабочий стол") {
-                            Surface(
-                                onClick = onBack,
-                                shape = RoundedCornerShape(4.dp),
-                                color = atelier.accent,
-                                modifier = Modifier.size(width = 48.dp, height = 40.dp).testTag("win_settings_back")
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Назад", tint = Color.White)
-                                }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            MetroButtonTooltipBox("Назад", "Вернуться на рабочий стол") {
+                                LiquidGlassIconBadge(
+                                    icon = Icons.AutoMirrored.Filled.ArrowBack,
+                                    contentDescription = "Назад",
+                                    onClick = onBack,
+                                    highlighted = true,
+                                    size = 44.dp,
+                                    shape = RoundedCornerShape(14.dp),
+                                    isDark = isDark,
+                                    accentColor = glassAccent,
+                                    modifier = Modifier.testTag("win_settings_back")
+                                )
                             }
+                            Spacer(Modifier.width(10.dp))
+                            Text("Параметры", style = MaterialTheme.typography.titleLarge, color = atelier.ink)
                         }
-                        Spacer(Modifier.width(12.dp))
-                        Text("Параметры", style = MaterialTheme.typography.titleLarge, color = atelier.ink)
-                    }
 
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        if (undoCount > 0) {
-                            MetroButtonTooltipBox("Отмена ($undoCount)", "Откатить последнее изменение оформления") {
-                                Surface(
-                                    onClick = onUndoCustomization,
-                                    shape = CircleShape,
-                                    color = atelier.accent.copy(alpha = 0.14f),
-                                    modifier = Modifier.size(38.dp).testTag("win_settings_undo_button")
-                                ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = "Отмена", tint = atelier.accent, modifier = Modifier.size(18.dp))
-                                    }
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            if (undoCount > 0) {
+                                MetroButtonTooltipBox("Отмена ($undoCount)", "Откатить последнее изменение оформления") {
+                                    LiquidGlassIconBadge(
+                                        icon = Icons.AutoMirrored.Filled.Undo,
+                                        contentDescription = "Отмена",
+                                        onClick = onUndoCustomization,
+                                        highlighted = true,
+                                        size = 42.dp,
+                                        isDark = isDark,
+                                        accentColor = glassAccent,
+                                        modifier = Modifier.testTag("win_settings_undo_button")
+                                    )
                                 }
                             }
-                        }
-                        MetroButtonTooltipBox("Гид", "Открыть интерактивное руководство") {
-                            Surface(
-                                onClick = { onNavigate(StudioDestination.GUIDE) },
-                                shape = CircleShape,
-                                color = atelier.background,
-                                modifier = Modifier.size(38.dp)
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(Icons.AutoMirrored.Filled.MenuBook, contentDescription = "Гид", tint = atelier.ink, modifier = Modifier.size(18.dp))
-                                }
+                            MetroButtonTooltipBox("Гид", "Открыть интерактивное руководство") {
+                                LiquidGlassIconBadge(
+                                    icon = Icons.AutoMirrored.Filled.MenuBook,
+                                    contentDescription = "Гид",
+                                    onClick = { onNavigate(StudioDestination.GUIDE) },
+                                    size = 42.dp,
+                                    isDark = isDark,
+                                    accentColor = glassAccent
+                                )
                             }
-                        }
-                        MetroButtonTooltipBox("Десктоп Win", "Переключиться на рабочий стол Win") {
-                            Surface(
-                                onClick = { onSetDesktopLayout(DesktopLayoutMode.WIN_DESKTOP) },
-                                shape = CircleShape,
-                                color = atelier.background,
-                                modifier = Modifier.size(38.dp)
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(Icons.Default.Refresh, contentDescription = "Режим Win", tint = atelier.ink, modifier = Modifier.size(18.dp))
-                                }
+                            MetroButtonTooltipBox("Десктоп Win", "Переключиться на рабочий стол Win") {
+                                LiquidGlassIconBadge(
+                                    icon = Icons.Default.Refresh,
+                                    contentDescription = "Режим Win",
+                                    onClick = { onSetDesktopLayout(DesktopLayoutMode.WIN_DESKTOP) },
+                                    size = 42.dp,
+                                    isDark = isDark,
+                                    accentColor = glassAccent
+                                )
                             }
-                        }
-                        MetroButtonTooltipBox("Посоветуй другу! 😀", "Понравилось приложение? Посоветуй другу! 😀") {
-                            Surface(
-                                onClick = { showShareApkDialog = true },
-                                shape = CircleShape,
-                                color = atelier.accent.copy(alpha = 0.14f),
-                                modifier = Modifier.size(38.dp).testTag("win_settings_header_share")
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(Icons.Default.Favorite, contentDescription = "Поделиться APK", tint = atelier.accent, modifier = Modifier.size(18.dp))
-                                }
+                            MetroButtonTooltipBox("Посоветуй другу! 😀", "Понравилось приложение? Посоветуй другу! 😀") {
+                                LiquidGlassIconBadge(
+                                    icon = Icons.Default.Favorite,
+                                    contentDescription = "Поделиться APK",
+                                    onClick = { showShareApkDialog = true },
+                                    highlighted = true,
+                                    size = 42.dp,
+                                    isDark = isDark,
+                                    accentColor = glassAccent,
+                                    modifier = Modifier.testTag("win_settings_header_share")
+                                )
                             }
-                        }
-                        MetroButtonTooltipBox("Хаб плиток", "Открыть плиточный хаб студии") {
-                            Surface(
-                                onClick = { onNavigate(StudioDestination.HUB) },
-                                shape = CircleShape,
-                                color = atelier.background,
-                                modifier = Modifier.size(38.dp)
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(Icons.Default.Palette, contentDescription = "Хаб", tint = atelier.ink, modifier = Modifier.size(18.dp))
-                                }
+                            MetroButtonTooltipBox("Хаб плиток", "Открыть плиточный хаб студии") {
+                                LiquidGlassIconBadge(
+                                    icon = Icons.Default.Palette,
+                                    contentDescription = "Хаб",
+                                    onClick = { onNavigate(StudioDestination.HUB) },
+                                    size = 42.dp,
+                                    isDark = isDark,
+                                    accentColor = glassAccent
+                                )
                             }
                         }
                     }
                 }
 
-                // Compact Two-Pane Body (Left Sidebar + Right Settings Cards)
+                // Compact Two-Pane Body (Left Glass Rail + Right Settings Cards)
                 Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                    // Left Navigation Rail
-                    Column(
+                    LiquidGlassSurface(
+                        tier = LiquidGlassTier.SUBTLE,
+                        shape = RoundedCornerShape(topEnd = 20.dp, bottomEnd = 20.dp),
+                        isDark = isDark,
+                        accentColor = glassAccent,
                         modifier = Modifier
                             .width(sidebarWidth)
                             .fillMaxHeight()
-                            .background(atelier.surface.copy(alpha = 0.72f))
-                            .padding(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                            .padding(start = 6.dp, bottom = 6.dp),
+                        contentPadding = PaddingValues(8.dp)
                     ) {
-                        OutlinedTextField(
-                            value = searchQuery,
-                            onValueChange = { searchQuery = it },
-                            placeholder = { Text("Найти настройку", maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelSmall) },
-                            trailingIcon = { Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                            singleLine = true,
-                            shape = RoundedCornerShape(10.dp),
-                            modifier = Modifier.fillMaxWidth().testTag("win_settings_search")
-                        )
-
-                        LazyColumn(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        Column(
+                            modifier = Modifier.fillMaxSize(),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            items(filteredCategories, key = { it.name }) { cat ->
-                                val selected = selectedCategory == cat
-                                Surface(
-                                    onClick = { selectedCategory = cat },
-                                    shape = RoundedCornerShape(10.dp),
-                                    color = if (selected) atelier.background else Color.Transparent,
-                                    border = if (selected) BorderStroke(1.dp, atelier.accent.copy(alpha = 0.45f)) else null,
-                                    modifier = Modifier.fillMaxWidth().testTag("win_cat_${cat.name}")
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            OutlinedTextField(
+                                value = searchQuery,
+                                onValueChange = { searchQuery = it },
+                                placeholder = { Text("Найти", maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelSmall) },
+                                trailingIcon = { Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                                singleLine = true,
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier.fillMaxWidth().testTag("win_settings_search")
+                            )
+
+                            LazyColumn(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                items(filteredCategories, key = { it.name }) { cat ->
+                                    val selected = selectedCategory == cat
+                                    LiquidGlassSurface(
+                                        tier = if (selected) LiquidGlassTier.CARD else LiquidGlassTier.SUBTLE,
+                                        shape = RoundedCornerShape(14.dp),
+                                        isDark = isDark,
+                                        accentColor = glassAccent,
+                                        highlighted = selected,
+                                        onClick = { selectedCategory = cat },
+                                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("win_cat_${cat.name}"),
+                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp)
                                     ) {
-                                        Icon(
-                                            imageVector = cat.icon,
-                                            contentDescription = null,
-                                            tint = if (selected) cat.badgeColor else atelier.ink.copy(alpha = 0.7f),
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                        Text(
-                                            text = cat.title,
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = atelier.ink,
-                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                                            maxLines = 2,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = cat.icon,
+                                                contentDescription = null,
+                                                tint = if (selected) cat.badgeColor else atelier.ink.copy(alpha = 0.7f),
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                            Text(
+                                                text = cat.title,
+                                                style = MaterialTheme.typography.labelMedium,
+                                                color = atelier.ink,
+                                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -427,23 +450,27 @@ fun WinSettingsScreen(
                                     )
                                 }
                                 item {
-                                    Surface(
-                                        shape = RoundedCornerShape(14.dp),
-                                        color = atelier.surface,
-                                        border = BorderStroke(1.dp, atelier.hairline),
-                                        modifier = Modifier.fillMaxWidth()
+                                    LiquidGlassSurface(
+                                        tier = LiquidGlassTier.CARD,
+                                        shape = RoundedCornerShape(18.dp),
+                                        isDark = isDark,
+                                        accentColor = glassAccent,
+                                        modifier = Modifier.fillMaxWidth(),
+                                        contentPadding = PaddingValues(14.dp)
                                     ) {
-                                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                                Icon(Icons.Default.ColorLens, contentDescription = null, tint = atelier.accent)
+                                                Icon(Icons.Default.ColorLens, contentDescription = null, tint = glassAccent)
                                                 Text("Цвет панели задач", style = MaterialTheme.typography.titleSmall, color = atelier.ink)
                                             }
                                             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                                 item {
-                                                    FilterChip(
+                                                    LiquidGlassChip(
+                                                        label = "Авто",
                                                         selected = metro.taskbarColorHex.isBlank(),
                                                         onClick = { onSetTaskbarColorHex("") },
-                                                        label = { Text("Авто") }
+                                                        isDark = isDark,
+                                                        accentColor = glassAccent
                                                     )
                                                 }
                                                 items(listOf("#141518", "#2B3440", "#A6262E", "#EAE5DB", "#1E3A5F")) { hex ->
@@ -451,10 +478,10 @@ fun WinSettingsScreen(
                                                     val active = metro.taskbarColorHex.equals(hex, ignoreCase = true)
                                                     Box(
                                                         modifier = Modifier
-                                                            .size(34.dp)
+                                                            .size(38.dp)
                                                             .clip(CircleShape)
                                                             .background(c)
-                                                            .border(if (active) 2.5.dp else 1.dp, if (active) atelier.accent else atelier.hairline, CircleShape)
+                                                            .border(if (active) 2.5.dp else 1.dp, if (active) glassAccent else atelier.hairline, CircleShape)
                                                             .clickable { onSetTaskbarColorHex(hex) }
                                                     )
                                                 }
@@ -463,23 +490,27 @@ fun WinSettingsScreen(
                                     }
                                 }
                                 item {
-                                    Surface(
-                                        shape = RoundedCornerShape(14.dp),
-                                        color = atelier.surface,
-                                        border = BorderStroke(1.dp, atelier.hairline),
-                                        modifier = Modifier.fillMaxWidth()
+                                    LiquidGlassSurface(
+                                        tier = LiquidGlassTier.CARD,
+                                        shape = RoundedCornerShape(18.dp),
+                                        isDark = isDark,
+                                        accentColor = glassAccent,
+                                        modifier = Modifier.fillMaxWidth(),
+                                        contentPadding = PaddingValues(14.dp)
                                     ) {
-                                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                                Icon(Icons.Default.GridView, contentDescription = null, tint = atelier.accent)
+                                                Icon(Icons.Default.GridView, contentDescription = null, tint = glassAccent)
                                                 Text("Столбцы рабочего стола", style = MaterialTheme.typography.titleSmall, color = atelier.ink)
                                             }
                                             LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                                 items(GridCatalog.grids) { grid ->
-                                                    FilterChip(
+                                                    LiquidGlassChip(
+                                                        label = grid.title,
                                                         selected = profile.gridIndex == grid.index,
                                                         onClick = { onSelectGrid(grid.index) },
-                                                        label = { Text(grid.title) }
+                                                        isDark = isDark,
+                                                        accentColor = glassAccent
                                                     )
                                                 }
                                             }
@@ -537,15 +568,17 @@ fun WinSettingsScreen(
                                     )
                                 }
                                 item {
-                                    Surface(
-                                        shape = RoundedCornerShape(14.dp),
-                                        color = atelier.surface,
-                                        border = BorderStroke(1.dp, atelier.hairline),
-                                        modifier = Modifier.fillMaxWidth()
+                                    LiquidGlassSurface(
+                                        tier = LiquidGlassTier.CARD,
+                                        shape = RoundedCornerShape(18.dp),
+                                        isDark = isDark,
+                                        accentColor = glassAccent,
+                                        modifier = Modifier.fillMaxWidth(),
+                                        contentPadding = PaddingValues(14.dp)
                                     ) {
-                                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                                Icon(Icons.Default.Vibration, contentDescription = null, tint = atelier.accent)
+                                                Icon(Icons.Default.Vibration, contentDescription = null, tint = glassAccent)
                                                 Column {
                                                     Text("Тактильный профиль", style = MaterialTheme.typography.titleSmall, color = atelier.ink)
                                                     Text("Характер виброотклика при нажатии на плитки и папки", style = MaterialTheme.typography.labelSmall, color = atelier.ink.copy(alpha = 0.68f))
@@ -553,10 +586,12 @@ fun WinSettingsScreen(
                                             }
                                             LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                                 items(HapticProfile.entries) { hp ->
-                                                    FilterChip(
+                                                    LiquidGlassChip(
+                                                        label = hp.label,
                                                         selected = metro.hapticProfile == hp.name,
                                                         onClick = { onSetHapticProfile(hp) },
-                                                        label = { Text(hp.label) },
+                                                        isDark = isDark,
+                                                        accentColor = glassAccent,
                                                         modifier = Modifier.testTag("win_setting_haptic_${hp.name}")
                                                     )
                                                 }
@@ -616,19 +651,58 @@ fun WinSettingsScreen(
 
                             WinSettingsCategory.SECURITY -> {
                                 item {
-                                    Surface(
-                                        shape = RoundedCornerShape(14.dp),
-                                        color = atelier.surface,
-                                        border = BorderStroke(1.dp, atelier.hairline),
-                                        modifier = Modifier.fillMaxWidth()
+                                    WinSettingSwitchCard(
+                                        icon = Icons.Default.Lock,
+                                        title = "Блокировка при входе",
+                                        subtitle = "Запрашивать ПИН-код или биометрию при запуске лаунчера",
+                                        checked = metro.lockOnLaunchEnabled,
+                                        tag = "win_setting_lock_on_launch_switch",
+                                        onCheckedChange = onSetLockOnLaunchEnabled
+                                    )
+                                }
+
+                                item {
+                                    WinSettingSwitchCard(
+                                        icon = Icons.Default.Fingerprint,
+                                        title = "Разблокировка биометрией",
+                                        subtitle = BiometricAuthHelper.availabilityHint(context),
+                                        checked = metro.biometricEnabled,
+                                        tag = "win_setting_biometric_switch",
+                                        onCheckedChange = { wantEnable ->
+                                            val activity = context.findFragmentActivity()
+                                            if (wantEnable && activity != null && bioReady) {
+                                                BiometricAuthHelper.launchBiometricPrompt(
+                                                    activity = activity,
+                                                    title = "Проверка биометрии",
+                                                    subtitle = "Подтвердите отпечаток или лицо для активации",
+                                                    onSuccess = { onSetBiometricEnabled(true) },
+                                                    onError = { msg -> onNotify(msg) }
+                                                )
+                                            } else if (wantEnable && !bioReady) {
+                                                onNotify(BiometricAuthHelper.availabilityHint(context))
+                                            } else {
+                                                onSetBiometricEnabled(wantEnable)
+                                            }
+                                        }
+                                    )
+                                }
+
+                                item {
+                                    LiquidGlassSurface(
+                                        tier = LiquidGlassTier.CARD,
+                                        shape = RoundedCornerShape(18.dp),
+                                        isDark = isDark,
+                                        accentColor = glassAccent,
+                                        modifier = Modifier.fillMaxWidth(),
+                                        contentPadding = PaddingValues(14.dp)
                                     ) {
-                                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                                Icon(Icons.Default.Lock, contentDescription = null, tint = atelier.accent)
+                                                Icon(Icons.Default.Lock, contentDescription = null, tint = glassAccent)
                                                 Column {
-                                                    Text("ПИН-код входа", style = MaterialTheme.typography.titleSmall, color = atelier.ink)
+                                                    Text("ПИН-код защиты", style = MaterialTheme.typography.titleSmall, color = atelier.ink)
                                                     Text(
-                                                        text = if (metro.customPinCode == "1111") "Сейчас: стартовый 1111" else "Сейчас: свой 4-значный ПИН установлен",
+                                                        text = if (metro.customPinCode == "1111") "Сейчас: стартовый 1111" else "Сейчас: установлен личный 4-значный ПИН",
                                                         style = MaterialTheme.typography.labelSmall,
                                                         color = atelier.ink.copy(alpha = 0.7f)
                                                     )
@@ -645,15 +719,21 @@ fun WinSettingsScreen(
                                                 placeholder = { Text("Например, 2580") },
                                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                                                 singleLine = true,
+                                                shape = RoundedCornerShape(14.dp),
                                                 modifier = Modifier.fillMaxWidth().testTag("win_settings_pin_input")
                                             )
 
                                             pinFeedback?.let {
-                                                Text(it, style = MaterialTheme.typography.labelSmall, color = atelier.accent)
+                                                Text(it, style = MaterialTheme.typography.labelSmall, color = glassAccent)
                                             }
 
                                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                                Button(
+                                                LiquidGlassPillButton(
+                                                    text = "Сменить ПИН",
+                                                    primary = true,
+                                                    height = 48.dp,
+                                                    accentColor = glassAccent,
+                                                    isDark = isDark,
                                                     onClick = {
                                                         if (pinDraft.length != 4) {
                                                             pinFeedback = "Введите ровно 4 цифры"
@@ -664,45 +744,20 @@ fun WinSettingsScreen(
                                                         }
                                                     },
                                                     modifier = Modifier.weight(1f).testTag("win_settings_save_pin")
-                                                ) {
-                                                    Text("Сменить ПИН")
-                                                }
+                                                )
                                                 OutlinedButton(
                                                     onClick = {
                                                         onSetCustomPinCode("1111")
                                                         pinDraft = ""
                                                         pinFeedback = "Возвращён стартовый ПИН 1111"
-                                                    }
+                                                    },
+                                                    modifier = Modifier.heightIn(min = 48.dp)
                                                 ) {
                                                     Text("Сброс 1111")
                                                 }
                                             }
                                         }
                                     }
-                                }
-
-                                item {
-                                    WinSettingSwitchCard(
-                                        icon = Icons.Default.Fingerprint,
-                                        title = "Вход по биометрии",
-                                        subtitle = BiometricAuthHelper.availabilityHint(context),
-                                        checked = metro.biometricEnabled,
-                                        tag = "win_setting_biometric_switch",
-                                        onCheckedChange = { wantEnable ->
-                                            val activity = context as? FragmentActivity
-                                            if (wantEnable && activity != null && BiometricAuthHelper.canUseBiometric(context)) {
-                                                BiometricAuthHelper.launchBiometricPrompt(
-                                                    activity = activity,
-                                                    title = "Проверка биометрии",
-                                                    subtitle = "Подтвердите отпечаток или лицо для активации",
-                                                    onSuccess = { onSetBiometricEnabled(true) },
-                                                    onError = { msg -> onNotify(msg) }
-                                                )
-                                            } else {
-                                                onSetBiometricEnabled(wantEnable)
-                                            }
-                                        }
-                                    )
                                 }
 
                                 item {
@@ -716,11 +771,10 @@ fun WinSettingsScreen(
 
                                 if (isLocalPreview) {
                                     item {
-                                        WinSettingActionCard(
-                                            icon = Icons.Default.CloudSync,
-                                            title = "Войти через Google",
-                                            subtitle = "Перейти на Google-аккаунт для синхронизации облака",
-                                            onClick = onSwitchToGoogleSignIn
+                                        OfflineModeStatusCard(
+                                            isDark = isDark,
+                                            accentColor = glassAccent,
+                                            onSwitchToGoogleSignIn = onSwitchToGoogleSignIn
                                         )
                                     }
                                 }
@@ -757,20 +811,24 @@ fun WinSettingsScreen(
 
                             WinSettingsCategory.APPS -> {
                                 item {
-                                    Surface(
-                                        shape = RoundedCornerShape(14.dp),
-                                        color = atelier.surface,
-                                        border = BorderStroke(1.dp, atelier.hairline),
-                                        modifier = Modifier.fillMaxWidth()
+                                    LiquidGlassSurface(
+                                        tier = LiquidGlassTier.CARD,
+                                        shape = RoundedCornerShape(18.dp),
+                                        isDark = isDark,
+                                        accentColor = glassAccent,
+                                        modifier = Modifier.fillMaxWidth(),
+                                        contentPadding = PaddingValues(14.dp)
                                     ) {
-                                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                             Text("Форма значков", style = MaterialTheme.typography.titleSmall, color = atelier.ink)
                                             LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                                 items(IconShapeOption.entries) { shape ->
-                                                    FilterChip(
+                                                    LiquidGlassChip(
+                                                        label = shape.label,
                                                         selected = profile.iconShape == shape.name,
                                                         onClick = { onSetIconShape(shape) },
-                                                        label = { Text(shape.label) }
+                                                        isDark = isDark,
+                                                        accentColor = glassAccent
                                                     )
                                                 }
                                             }
@@ -838,7 +896,7 @@ fun WinSettingsScreen(
                                     WinSettingActionCard(
                                         icon = Icons.AutoMirrored.Filled.MenuBook,
                                         title = "Интерактивное руководство",
-                                        subtitle = "6 глав: плитки, вложенные папки и тренажёр жестов",
+                                        subtitle = "7 глав: 4 стиля, редактор тем и виджетов, авто-папки и облако",
                                         onClick = { onNavigate(StudioDestination.GUIDE) }
                                     )
                                 }
@@ -853,35 +911,48 @@ fun WinSettingsScreen(
                             }
 
                             WinSettingsCategory.GENERAL -> {
+                                if (isLocalPreview) {
+                                    item {
+                                        OfflineModeStatusCard(
+                                            isDark = isDark,
+                                            accentColor = glassAccent,
+                                            onSwitchToGoogleSignIn = onSwitchToGoogleSignIn
+                                        )
+                                    }
+                                }
                                 item {
                                     val focusMode = FocusProfileMode.fromRaw(metro.focusProfileMode)
                                     val smartStatus = remember(focusMode, context) {
                                         SmartProfileEvaluator.evaluate(focusMode, context)
                                     }
-                                    Surface(
-                                        shape = RoundedCornerShape(14.dp),
-                                        color = atelier.surface,
-                                        border = BorderStroke(1.dp, atelier.hairline),
-                                        modifier = Modifier.fillMaxWidth()
+                                    LiquidGlassSurface(
+                                        tier = LiquidGlassTier.CARD,
+                                        shape = RoundedCornerShape(18.dp),
+                                        isDark = isDark,
+                                        accentColor = glassAccent,
+                                        modifier = Modifier.fillMaxWidth(),
+                                        contentPadding = PaddingValues(14.dp)
                                     ) {
-                                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                                Icon(Icons.Default.Wifi, contentDescription = null, tint = atelier.accent)
+                                                Icon(Icons.Default.Wifi, contentDescription = null, tint = glassAccent)
                                                 Column {
                                                     Text("Умный профиль времени и Wi-Fi", style = MaterialTheme.typography.titleSmall, color = atelier.ink)
                                                     Text(
                                                         text = "${smartStatus.activeBadge} · Wi-Fi: ${if (smartStatus.isWifiConnected) "подключён" else "нет"}",
                                                         style = MaterialTheme.typography.labelSmall,
-                                                        color = atelier.accent
+                                                        color = glassAccent
                                                     )
                                                 }
                                             }
                                             LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                                 items(FocusProfileMode.entries) { mode ->
-                                                    FilterChip(
+                                                    LiquidGlassChip(
+                                                        label = mode.label,
                                                         selected = focusMode == mode,
                                                         onClick = { onSetFocusProfileMode(mode) },
-                                                        label = { Text(mode.label) },
+                                                        isDark = isDark,
+                                                        accentColor = glassAccent,
                                                         modifier = Modifier.testTag("win_setting_focus_${mode.name}")
                                                     )
                                                 }
@@ -890,20 +961,24 @@ fun WinSettingsScreen(
                                     }
                                 }
                                 item {
-                                    Surface(
-                                        shape = RoundedCornerShape(14.dp),
-                                        color = atelier.surface,
-                                        border = BorderStroke(1.dp, atelier.hairline),
-                                        modifier = Modifier.fillMaxWidth()
+                                    LiquidGlassSurface(
+                                        tier = LiquidGlassTier.CARD,
+                                        shape = RoundedCornerShape(18.dp),
+                                        isDark = isDark,
+                                        accentColor = glassAccent,
+                                        modifier = Modifier.fillMaxWidth(),
+                                        contentPadding = PaddingValues(14.dp)
                                     ) {
-                                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                             Text("Режим рабочего стола", style = MaterialTheme.typography.titleSmall, color = atelier.ink)
                                             LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                                 items(DesktopLayoutMode.entries) { mode ->
-                                                    FilterChip(
+                                                    LiquidGlassChip(
+                                                        label = mode.label,
                                                         selected = metro.desktopLayout == mode.name,
                                                         onClick = { onSetDesktopLayout(mode) },
-                                                        label = { Text(mode.label) }
+                                                        isDark = isDark,
+                                                        accentColor = glassAccent
                                                     )
                                                 }
                                             }
@@ -951,20 +1026,24 @@ fun WinSettingsScreen(
                                     )
                                 }
                                 item {
-                                    Surface(
-                                        shape = RoundedCornerShape(14.dp),
-                                        color = atelier.surface,
-                                        border = BorderStroke(1.dp, atelier.hairline),
-                                        modifier = Modifier.fillMaxWidth()
+                                    LiquidGlassSurface(
+                                        tier = LiquidGlassTier.CARD,
+                                        shape = RoundedCornerShape(18.dp),
+                                        isDark = isDark,
+                                        accentColor = glassAccent,
+                                        modifier = Modifier.fillMaxWidth(),
+                                        contentPadding = PaddingValues(14.dp)
                                     ) {
-                                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                             Text("Анимация переходов", style = MaterialTheme.typography.titleSmall, color = atelier.ink)
                                             LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                                 items(DesktopTransitionStyle.entries) { st ->
-                                                    FilterChip(
+                                                    LiquidGlassChip(
+                                                        label = st.label,
                                                         selected = profile.transitionStyle == st.name,
                                                         onClick = { onSelectTransition(st) },
-                                                        label = { Text(st.label) }
+                                                        isDark = isDark,
+                                                        accentColor = glassAccent
                                                     )
                                                 }
                                             }
@@ -999,20 +1078,22 @@ fun WinSettingsScreen(
 
                             WinSettingsCategory.ABOUT -> {
                                 item {
-                                    Surface(
-                                        shape = RoundedCornerShape(14.dp),
-                                        color = atelier.surface,
-                                        border = BorderStroke(1.dp, atelier.hairline),
-                                        modifier = Modifier.fillMaxWidth()
+                                    LiquidGlassSurface(
+                                        tier = LiquidGlassTier.ELEVATED,
+                                        shape = RoundedCornerShape(22.dp),
+                                        isDark = isDark,
+                                        accentColor = glassAccent,
+                                        highlighted = true,
+                                        modifier = Modifier.fillMaxWidth(),
+                                        contentPadding = PaddingValues(18.dp)
                                     ) {
                                         Column(
-                                            modifier = Modifier.padding(16.dp),
                                             verticalArrangement = Arrangement.spacedBy(12.dp),
                                             horizontalAlignment = Alignment.CenterHorizontally
                                         ) {
                                             Text("V.nutryanka.oS", style = MaterialTheme.typography.headlineSmall, color = atelier.ink, fontWeight = FontWeight.Bold)
                                             Text(
-                                                "Гибридный лаунчер: живые плитки Lumia, рабочий стол WinPhone с папками-окнами и режим Material.",
+                                                "Живой авторский Android-лаунчер с плитками Lumia, темами и студией кастомизации.",
                                                 style = MaterialTheme.typography.bodySmall,
                                                 color = atelier.ink.copy(alpha = 0.78f)
                                             )
@@ -1049,32 +1130,68 @@ fun WinSettingsScreen(
 }
 
 @Composable
+private fun OfflineModeStatusCard(
+    isDark: Boolean,
+    accentColor: Color,
+    onSwitchToGoogleSignIn: () -> Unit
+) {
+    val atelier = LocalAtelierColors.current
+    LiquidGlassSurface(
+        tier = LiquidGlassTier.ELEVATED,
+        shape = RoundedCornerShape(20.dp),
+        isDark = isDark,
+        accentColor = accentColor,
+        highlighted = true,
+        modifier = Modifier.fillMaxWidth().testTag("settings_offline_banner"),
+        contentPadding = PaddingValues(14.dp)
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Icon(Icons.Default.CloudOff, contentDescription = null, tint = accentColor)
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Локальный режим (без аккаунта)",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = atelier.ink
+                    )
+                    Text(
+                        text = "Темы, макеты и настройки сохраняются локально на устройстве. Войдите через Google для облачной синхронизации.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = atelier.ink.copy(alpha = 0.75f)
+                    )
+                }
+            }
+            LiquidGlassPillButton(
+                text = "Войти через Google (включить облако)",
+                icon = Icons.AutoMirrored.Rounded.Login,
+                primary = true,
+                height = 48.dp,
+                accentColor = accentColor,
+                isDark = isDark,
+                onClick = onSwitchToGoogleSignIn,
+                modifier = Modifier.fillMaxWidth().testTag("settings_offline_google_signin_btn")
+            )
+        }
+    }
+}
+
+@Composable
 private fun WinSettingActionCard(
     icon: ImageVector,
     title: String,
     subtitle: String,
     onClick: () -> Unit
 ) {
-    val atelier = LocalAtelierColors.current
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(14.dp),
-        color = atelier.surface,
-        border = BorderStroke(1.dp, atelier.hairline),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Row(
-            modifier = Modifier.padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Icon(icon, contentDescription = null, tint = atelier.ink, modifier = Modifier.size(22.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.titleSmall, color = atelier.ink, fontWeight = FontWeight.Medium)
-                Text(subtitle, style = MaterialTheme.typography.labelSmall, color = atelier.ink.copy(alpha = 0.68f))
-            }
-        }
-    }
+    LiquidGlassActionCard(
+        icon = icon,
+        title = title,
+        subtitle = subtitle,
+        onClick = onClick
+    )
 }
 
 @Composable
@@ -1086,53 +1203,37 @@ private fun WinSettingSwitchCard(
     tag: String,
     onCheckedChange: (Boolean) -> Unit
 ) {
-    val atelier = LocalAtelierColors.current
-    Surface(
-        shape = RoundedCornerShape(14.dp),
-        color = atelier.surface,
-        border = BorderStroke(1.dp, atelier.hairline),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Row(
-                modifier = Modifier.weight(1f),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Icon(icon, contentDescription = null, tint = atelier.ink, modifier = Modifier.size(22.dp))
-                Column {
-                    Text(title, style = MaterialTheme.typography.titleSmall, color = atelier.ink, fontWeight = FontWeight.Medium)
-                    Text(subtitle, style = MaterialTheme.typography.labelSmall, color = atelier.ink.copy(alpha = 0.68f))
-                }
-            }
-            Spacer(Modifier.width(8.dp))
-            Switch(checked = checked, onCheckedChange = onCheckedChange, modifier = Modifier.testTag(tag))
-        }
-    }
+    LiquidGlassSwitchCard(
+        icon = icon,
+        title = title,
+        subtitle = subtitle,
+        checked = checked,
+        onCheckedChange = onCheckedChange,
+        switchTag = tag
+    )
 }
 
 @Composable
 private fun ShareFriendActionCard(onClick: () -> Unit) {
     val atelier = LocalAtelierColors.current
-    Surface(
+    LiquidGlassSurface(
+        tier = LiquidGlassTier.ELEVATED,
+        shape = RoundedCornerShape(18.dp),
+        isDark = atelier.isDark,
+        accentColor = LiquidGlassDefaults.SignatureCobalt,
+        highlighted = true,
         onClick = onClick,
-        shape = RoundedCornerShape(14.dp),
-        color = atelier.accent,
-        modifier = Modifier.fillMaxWidth().testTag("win_settings_share_friend_button")
+        modifier = Modifier.fillMaxWidth().testTag("win_settings_share_friend_button"),
+        contentPadding = PaddingValues(14.dp)
     ) {
         Row(
-            modifier = Modifier.padding(14.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Icon(Icons.Default.Share, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
+            Icon(Icons.Default.Share, contentDescription = null, tint = LiquidGlassDefaults.SignatureCobalt, modifier = Modifier.size(22.dp))
             Column(modifier = Modifier.weight(1f)) {
-                Text("Понравилось приложение? Посоветуй другу! 😀", style = MaterialTheme.typography.titleSmall, color = Color.White, fontWeight = FontWeight.Bold)
-                Text("Открыть форму отправки актуального APK по e-mail или в...", style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.85f))
+                Text("Понравилось приложение? Посоветуй другу! 😀", style = MaterialTheme.typography.titleSmall, color = atelier.ink, fontWeight = FontWeight.Bold)
+                Text("Открыть форму отправки актуального APK по e-mail или в...", style = MaterialTheme.typography.labelSmall, color = atelier.ink.copy(alpha = 0.78f))
             }
         }
     }

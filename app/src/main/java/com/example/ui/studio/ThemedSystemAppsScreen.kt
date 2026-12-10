@@ -28,13 +28,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -113,6 +113,11 @@ import com.example.system.SystemIntegrationHelper
 import com.example.ui.launcher.lumiaGradientBrush
 import com.example.ui.launcher.resolveComposeIconShape
 import com.example.ui.launcher.resolveMetroTileVisual
+import com.example.ui.theme.LiquidGlassChip
+import com.example.ui.theme.LiquidGlassIconBadge
+import com.example.ui.theme.LiquidGlassPillButton
+import com.example.ui.theme.LiquidGlassSurface
+import com.example.ui.theme.LiquidGlassTier
 import com.example.ui.theme.LocalAtelierColors
 import java.io.File
 import java.io.FileOutputStream
@@ -183,14 +188,13 @@ fun ThemedSystemAppsScreen(
     }
 
     Scaffold(
-        containerColor = atelier.background
+        containerColor = Color.Transparent,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0)
     ) { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .statusBarsPadding()
-                .navigationBarsPadding()
                 .testTag("themed_system_apps_screen")
         ) {
             // Header styled by chosen DesktopLayoutMode (Lumia / Win / Material) with animated gradient sweep
@@ -205,68 +209,28 @@ fun ThemedSystemAppsScreen(
                 animationSpec = tween(420),
                 label = "sys_header_color"
             )
-            val sweepShift = if (profile.gpuSaverMode) {
-                0f
-            } else {
-                val inf = rememberInfiniteTransition(label = "sys_header_sweep")
-                val v by inf.animateFloat(
-                    initialValue = 0f,
-                    targetValue = 1f,
-                    animationSpec = infiniteRepeatable(
-                        animation = tween(5500, easing = LinearEasing),
-                        repeatMode = RepeatMode.Reverse
-                    ),
-                    label = "sweep_shift"
-                )
-                v
-            }
-            val headerSurfaceColor = when (layoutMode) {
-                DesktopLayoutMode.WIN_DESKTOP -> atelier.surface
-                DesktopLayoutMode.LUMIA_TILES -> Color.Transparent
-                DesktopLayoutMode.MATERIAL_SCREEN -> atelier.surface.copy(alpha = 0.92f)
-            }
-            val headerSweepBrush = androidx.compose.ui.graphics.Brush.linearGradient(
-                colors = listOf(
-                    animatedTabColor.copy(alpha = 0.24f),
-                    headerSurfaceColor.copy(alpha = if (layoutMode == DesktopLayoutMode.LUMIA_TILES) 0.12f else 0.96f),
-                    atelier.accent.copy(alpha = 0.18f)
-                ),
-                start = androidx.compose.ui.geometry.Offset(sweepShift * 420f, 0f),
-                end = androidx.compose.ui.geometry.Offset(640f - sweepShift * 260f, 220f)
-            )
 
-            Surface(
-                color = Color.Transparent,
-                shape = RoundedCornerShape(if (layoutMode == DesktopLayoutMode.MATERIAL_SCREEN) 18.dp else 0.dp),
-                border = if (layoutMode == DesktopLayoutMode.MATERIAL_SCREEN) BorderStroke(1.dp, animatedTabColor.copy(alpha = 0.35f)) else null,
+            LiquidGlassSurface(
+                tier = LiquidGlassTier.ELEVATED,
+                shape = RoundedCornerShape(20.dp),
+                accentColor = animatedTabColor,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = if (layoutMode == DesktopLayoutMode.MATERIAL_SCREEN) 12.dp else 0.dp)
-                    .clip(RoundedCornerShape(if (layoutMode == DesktopLayoutMode.MATERIAL_SCREEN) 18.dp else 0.dp))
-                    .background(headerSweepBrush)
+                    .padding(horizontal = 14.dp, vertical = 6.dp),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
             ) {
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Surface(
+                    LiquidGlassIconBadge(
+                        icon = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "Назад",
                         onClick = onBack,
-                        shape = RoundedCornerShape(cornerDp.dp),
-                        color = if (layoutMode == DesktopLayoutMode.WIN_DESKTOP) atelier.primary else atelier.surface,
-                        border = BorderStroke(1.dp, if (layoutMode == DesktopLayoutMode.WIN_DESKTOP) atelier.primary else atelier.ink),
-                        modifier = Modifier.size(46.dp).testTag("system_apps_back")
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = "Назад",
-                                tint = if (layoutMode == DesktopLayoutMode.WIN_DESKTOP) Color.White else atelier.ink
-                            )
-                        }
-                    }
+                        accentColor = animatedTabColor,
+                        modifier = Modifier.testTag("system_apps_back")
+                    )
 
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
@@ -284,52 +248,25 @@ fun ThemedSystemAppsScreen(
                 }
             }
 
-            // Tab Switcher adapting dynamically to user's layout style
+            // Tab Switcher adapting dynamically to Liquid Glass chips
             LazyRow(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 items(SystemAppTab.entries) { tab ->
                     val selected = activeTab == tab
-                    val bgBrush = if (selected) lumiaGradientBrush(atelier.primary) else null
-                    Surface(
+                    LiquidGlassChip(
+                        label = if (layoutMode == DesktopLayoutMode.LUMIA_TILES) tab.label.lowercase() else tab.label,
+                        selected = selected,
+                        icon = when (tab) {
+                            SystemAppTab.DIALER -> Icons.Default.Call
+                            SystemAppTab.MESSAGES -> Icons.AutoMirrored.Filled.Message
+                            SystemAppTab.EXPLORER -> Icons.Default.FolderOpen
+                            SystemAppTab.GALLERY -> Icons.Default.PhotoLibrary
+                        },
                         onClick = { activeTab = tab },
-                        shape = RoundedCornerShape(cornerDp.dp),
-                        color = if (selected && layoutMode != DesktopLayoutMode.LUMIA_TILES) atelier.primary else if (selected) Color.Transparent else atelier.surface,
-                        border = BorderStroke(1.dp, if (selected) atelier.primary else atelier.hairline),
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(cornerDp.dp))
-                            .then(
-                                if (selected && layoutMode == DesktopLayoutMode.LUMIA_TILES && bgBrush != null) {
-                                    Modifier.background(bgBrush)
-                                } else Modifier
-                            )
-                            .testTag("sys_tab_${tab.name}")
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Icon(
-                                imageVector = when (tab) {
-                                    SystemAppTab.DIALER -> Icons.Default.Call
-                                    SystemAppTab.MESSAGES -> Icons.AutoMirrored.Filled.Message
-                                    SystemAppTab.EXPLORER -> Icons.Default.FolderOpen
-                                    SystemAppTab.GALLERY -> Icons.Default.PhotoLibrary
-                                },
-                                contentDescription = null,
-                                tint = if (selected) Color.White else atelier.ink,
-                                modifier = Modifier.size(16.dp)
-                            )
-                            Text(
-                                text = if (layoutMode == DesktopLayoutMode.LUMIA_TILES) tab.label.lowercase() else tab.label,
-                                style = MaterialTheme.typography.labelLarge,
-                                color = if (selected) Color.White else atelier.ink,
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
-                            )
-                        }
-                    }
+                        modifier = Modifier.testTag("sys_tab_${tab.name}")
+                    )
                 }
             }
 
@@ -454,15 +391,16 @@ private fun SystemRolePill(
     modifier: Modifier = Modifier
 ) {
     val atelier = LocalAtelierColors.current
-    Surface(
+    LiquidGlassSurface(
+        tier = if (active) LiquidGlassTier.ELEVATED else LiquidGlassTier.CARD,
+        shape = RoundedCornerShape(14.dp),
+        highlighted = active,
         onClick = onClick,
-        shape = RoundedCornerShape(cornerDp.dp),
-        color = if (active) atelier.primary.copy(alpha = 0.14f) else atelier.surface,
-        border = BorderStroke(1.dp, if (active) atelier.primary else atelier.hairline),
-        modifier = modifier
+        modifier = modifier.heightIn(min = 48.dp),
+        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center
         ) {
@@ -506,18 +444,14 @@ private fun ThemedDialerPane(
     ) {
         // Number display card
         item {
-            val visual = resolveMetroTileVisual(tileStyle, atelier.primary, isPrimaryAccent = false)
-            Surface(
-                shape = RoundedCornerShape(cornerDp.dp),
-                color = if (layoutMode == DesktopLayoutMode.LUMIA_TILES) Color.Transparent else atelier.surface,
-                border = visual.border ?: BorderStroke(1.dp, atelier.hairline),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(cornerDp.dp))
-                    .then(if (layoutMode == DesktopLayoutMode.LUMIA_TILES) Modifier.background(visual.brush) else Modifier)
+            LiquidGlassSurface(
+                tier = LiquidGlassTier.ELEVATED,
+                shape = RoundedCornerShape(18.dp),
+                modifier = Modifier.fillMaxWidth(),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp)
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                    modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
@@ -531,7 +465,7 @@ private fun ThemedDialerPane(
                         overflow = TextOverflow.Ellipsis
                     )
                     if (dialNumber.isNotEmpty()) {
-                        IconButton(onClick = { dialNumber = dialNumber.dropLast(1) }) {
+                        IconButton(onClick = { dialNumber = dialNumber.dropLast(1) }, modifier = Modifier.size(48.dp)) {
                             Icon(Icons.AutoMirrored.Filled.Backspace, contentDescription = "Стереть", tint = atelier.ink)
                         }
                     }
@@ -539,7 +473,7 @@ private fun ThemedDialerPane(
             }
         }
 
-        // Dialpad grid adapting shape to user iconShape / layoutMode
+        // Dialpad grid with Liquid Glass buttons
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 keys.chunked(3).forEach { rowKeys ->
@@ -549,21 +483,19 @@ private fun ThemedDialerPane(
                     ) {
                         rowKeys.forEach { digit ->
                             val shape = when (layoutMode) {
-                                DesktopLayoutMode.LUMIA_TILES -> RoundedCornerShape(cornerDp.dp)
-                                DesktopLayoutMode.WIN_DESKTOP -> RoundedCornerShape(6.dp)
                                 DesktopLayoutMode.MATERIAL_SCREEN -> resolveComposeIconShape(iconShape)
+                                else -> RoundedCornerShape(16.dp)
                             }
-                            Surface(
-                                onClick = { if (dialNumber.length < 18) dialNumber += digit },
+                            LiquidGlassSurface(
+                                tier = LiquidGlassTier.CARD,
                                 shape = shape,
-                                color = atelier.surface,
-                                border = BorderStroke(1.dp, atelier.hairline),
+                                onClick = { if (dialNumber.length < 18) dialNumber += digit },
                                 modifier = Modifier
                                     .weight(1f)
                                     .height(58.dp)
                                     .testTag("dialpad_key_$digit")
                             ) {
-                                Box(contentAlignment = Alignment.Center) {
+                                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                                     Text(
                                         text = digit,
                                         fontSize = 22.sp,
@@ -584,25 +516,22 @@ private fun ThemedDialerPane(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Button(
+                LiquidGlassPillButton(
+                    text = "Вызов",
+                    icon = Icons.Default.Call,
+                    primary = true,
+                    height = 50.dp,
                     onClick = { onLaunchRealDialer(dialNumber) },
-                    shape = RoundedCornerShape(cornerDp.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = atelier.primary),
-                    modifier = Modifier.weight(1f).height(50.dp).testTag("dialer_real_call_button")
-                ) {
-                    Icon(Icons.Default.Call, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("Вызов")
-                }
-                OutlinedButton(
+                    modifier = Modifier.weight(1f).testTag("dialer_real_call_button")
+                )
+                LiquidGlassPillButton(
+                    text = "Экран звонка",
+                    icon = Icons.Default.PhoneInTalk,
+                    primary = false,
+                    height = 50.dp,
                     onClick = { onPreviewCallScreen(dialNumber) },
-                    shape = RoundedCornerShape(cornerDp.dp),
-                    modifier = Modifier.weight(1f).height(50.dp).testTag("dialer_preview_call_ui")
-                ) {
-                    Icon(Icons.Default.PhoneInTalk, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("Экран звонка")
-                }
+                    modifier = Modifier.weight(1f).testTag("dialer_preview_call_ui")
+                )
             }
         }
 
@@ -783,19 +712,20 @@ private fun ThemedMessagesPane(
 
         // Quick SMS Composer
         item {
-            Surface(
-                shape = RoundedCornerShape(cornerDp.dp),
-                color = atelier.surface,
-                border = BorderStroke(1.dp, atelier.hairline),
-                modifier = Modifier.fillMaxWidth()
+            LiquidGlassSurface(
+                tier = LiquidGlassTier.CARD,
+                shape = RoundedCornerShape(18.dp),
+                modifier = Modifier.fillMaxWidth(),
+                contentPadding = PaddingValues(14.dp)
             ) {
-                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Быстрое сообщение (СМС)", style = MaterialTheme.typography.titleSmall, color = atelier.ink, fontWeight = FontWeight.Bold)
                     OutlinedTextField(
                         value = recipient,
                         onValueChange = { recipient = it },
                         label = { Text("Номер получателя") },
                         singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
                         modifier = Modifier.fillMaxWidth()
                     )
                     OutlinedTextField(
@@ -803,17 +733,17 @@ private fun ThemedMessagesPane(
                         onValueChange = { smsBody = it },
                         label = { Text("Текст сообщения") },
                         maxLines = 3,
+                        shape = RoundedCornerShape(14.dp),
                         modifier = Modifier.fillMaxWidth()
                     )
-                    Button(
+                    LiquidGlassPillButton(
+                        text = "Отправить через приложение СМС",
+                        icon = Icons.AutoMirrored.Filled.Send,
+                        primary = true,
+                        height = 48.dp,
                         onClick = { onSendSmsIntent(recipient, smsBody) },
-                        shape = RoundedCornerShape(cornerDp.dp),
-                        modifier = Modifier.fillMaxWidth().height(48.dp)
-                    ) {
-                        Icon(Icons.AutoMirrored.Filled.Send, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text("Отправить через приложение СМС")
-                    }
+                        modifier = Modifier.fillMaxWidth()
+                    )
                 }
             }
         }
@@ -825,10 +755,10 @@ private fun ThemedMessagesPane(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text("Лента событий (${filtered.size})", style = MaterialTheme.typography.titleSmall, color = atelier.ink)
-                FilterChip(
+                LiquidGlassChip(
+                    label = "Только звонки и чаты",
                     selected = showOnlyMessages,
-                    onClick = { showOnlyMessages = !showOnlyMessages },
-                    label = { Text("Только звонки и чаты") }
+                    onClick = { showOnlyMessages = !showOnlyMessages }
                 )
             }
         }
@@ -862,14 +792,14 @@ private fun CommEventCard(
     onClick: () -> Unit
 ) {
     val atelier = LocalAtelierColors.current
-    Surface(
+    LiquidGlassSurface(
+        tier = LiquidGlassTier.CARD,
+        shape = RoundedCornerShape(16.dp),
         onClick = onClick,
-        shape = RoundedCornerShape(cornerDp.dp),
-        color = atelier.surface,
-        border = BorderStroke(1.dp, atelier.hairline),
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(12.dp)
     ) {
-        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween
@@ -926,15 +856,14 @@ private fun ThemedExplorerPane(
                     )
                     Text("Файлы мастерской и папки устройства (через SAF)", style = MaterialTheme.typography.labelSmall, color = atelier.ink.copy(alpha = 0.68f))
                 }
-                Button(
+                LiquidGlassPillButton(
+                    text = "Папка",
+                    icon = Icons.Default.Folder,
+                    primary = true,
+                    height = 48.dp,
                     onClick = { folderPicker.launch(null) },
-                    shape = RoundedCornerShape(cornerDp.dp),
-                    modifier = Modifier.testTag("explorer_pick_folder_button")
-                ) {
-                    Icon(Icons.Default.Folder, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("Папка")
-                }
+                    modifier = Modifier.width(126.dp).testTag("explorer_pick_folder_button")
+                )
             }
         }
 
@@ -943,14 +872,13 @@ private fun ThemedExplorerPane(
                 Text("Папка устройства: $safTreeLabel (${safEntries.size})", style = MaterialTheme.typography.titleSmall, color = atelier.primary)
             }
             items(safEntries, key = { it.uri.toString() }) { item ->
-                Surface(
-                    shape = RoundedCornerShape(cornerDp.dp),
-                    color = atelier.surface,
-                    border = BorderStroke(1.dp, atelier.hairline),
-                    modifier = Modifier.fillMaxWidth()
+                LiquidGlassSurface(
+                    tier = LiquidGlassTier.CARD,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                    contentPadding = PaddingValues(10.dp)
                 ) {
                     Row(
-                        modifier = Modifier.padding(10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
@@ -983,14 +911,13 @@ private fun ThemedExplorerPane(
             }
         } else {
             items(workspaceFiles, key = { it.path }) { entry ->
-                Surface(
-                    shape = RoundedCornerShape(cornerDp.dp),
-                    color = atelier.surface,
-                    border = BorderStroke(1.dp, atelier.hairline),
-                    modifier = Modifier.fillMaxWidth()
+                LiquidGlassSurface(
+                    tier = LiquidGlassTier.CARD,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                    contentPadding = PaddingValues(10.dp)
                 ) {
                     Row(
-                        modifier = Modifier.padding(10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
@@ -1004,18 +931,26 @@ private fun ThemedExplorerPane(
                             Text("${entry.group} · ${entry.sizeKb} КБ", style = MaterialTheme.typography.labelSmall, color = atelier.ink.copy(alpha = 0.65f))
                         }
                         if (entry.isImage) {
-                            OutlinedButton(onClick = { onApplyWallpaperPath(entry.path) }) {
-                                Text("На обои")
-                            }
+                            LiquidGlassPillButton(
+                                text = "Обои",
+                                primary = false,
+                                height = 48.dp,
+                                onClick = { onApplyWallpaperPath(entry.path) },
+                                modifier = Modifier.width(98.dp)
+                            )
                         }
-                        IconButton(onClick = {
-                            if (File(entry.path).delete()) {
-                                refreshTick++
-                                onNotify("Файл «${entry.name}» удалён")
-                            }
-                        }) {
-                            Icon(Icons.Default.Delete, contentDescription = "Удалить", tint = atelier.secondaryAccent)
-                        }
+                        LiquidGlassIconBadge(
+                            icon = Icons.Default.Delete,
+                            contentDescription = "Удалить",
+                            onClick = {
+                                if (File(entry.path).delete()) {
+                                    refreshTick++
+                                    onNotify("Файл «${entry.name}» удалён")
+                                }
+                            },
+                            size = 48.dp,
+                            accentColor = atelier.secondaryAccent
+                        )
                     }
                 }
             }
@@ -1069,15 +1004,14 @@ private fun ThemedGalleryPane(
                 Text("Галерея (${layoutMode.label})", style = MaterialTheme.typography.titleMedium, color = atelier.ink, fontWeight = FontWeight.Bold)
                 Text("Снимки Фотостудии и фото из устройства", style = MaterialTheme.typography.labelSmall, color = atelier.ink.copy(alpha = 0.68f))
             }
-            Button(
+            LiquidGlassPillButton(
+                text = "Фото",
+                icon = Icons.Default.PhotoLibrary,
+                primary = true,
+                height = 48.dp,
                 onClick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
-                shape = RoundedCornerShape(cornerDp.dp),
-                modifier = Modifier.testTag("gallery_pick_photo_button")
-            ) {
-                Icon(Icons.Default.PhotoLibrary, contentDescription = null, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(6.dp))
-                Text("Фото")
-            }
+                modifier = Modifier.width(120.dp).testTag("gallery_pick_photo_button")
+            )
         }
 
         val activePath = selectedImagePath ?: images.firstOrNull()?.path
@@ -1086,13 +1020,13 @@ private fun ThemedGalleryPane(
                 runCatching { BitmapFactory.decodeFile(activePath)?.asImageBitmap() }.getOrNull()
             }
             if (bmp != null) {
-                Surface(
-                    shape = RoundedCornerShape(cornerDp.dp),
-                    color = atelier.surface,
-                    border = BorderStroke(1.5.dp, atelier.primary),
-                    modifier = Modifier.fillMaxWidth()
+                LiquidGlassSurface(
+                    tier = LiquidGlassTier.ELEVATED,
+                    shape = RoundedCornerShape(18.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                    contentPadding = PaddingValues(10.dp)
                 ) {
-                    Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Image(
                             bitmap = bmp,
                             contentDescription = "Выбранное фото",
@@ -1100,7 +1034,7 @@ private fun ThemedGalleryPane(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(180.dp)
-                                .clip(RoundedCornerShape(cornerDp.dp))
+                                .clip(RoundedCornerShape(14.dp))
                         )
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -1108,14 +1042,15 @@ private fun ThemedGalleryPane(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(File(activePath).name, style = MaterialTheme.typography.labelLarge, color = atelier.ink, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Button(
+                            Spacer(Modifier.width(8.dp))
+                            LiquidGlassPillButton(
+                                text = "На обои",
+                                icon = Icons.Default.Wallpaper,
+                                primary = true,
+                                height = 48.dp,
                                 onClick = { onApplyWallpaperPath(activePath) },
-                                shape = RoundedCornerShape(cornerDp.dp)
-                            ) {
-                                Icon(Icons.Default.Wallpaper, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(6.dp))
-                                Text("На обои")
-                            }
+                                modifier = Modifier.width(138.dp)
+                            )
                         }
                     }
                 }

@@ -122,7 +122,9 @@ data class LocalCachedSettings(
     val widgetCornerDp: Int = 12,
     val widgetElevationDp: Int = 2,
     val widgetAccentHex: String = "",
-    val widgetTransparentBg: Boolean = false
+    val widgetTransparentBg: Boolean = false,
+    val localOfflineMode: Boolean = false,
+    val lockOnLaunchEnabled: Boolean = false
 )
 
 class LocalPreferencesStore(private val context: Context) {
@@ -186,6 +188,8 @@ class LocalPreferencesStore(private val context: Context) {
         val WIDGET_ELEVATION_DP = intPreferencesKey("widget_elevation_dp")
         val WIDGET_ACCENT_HEX = stringPreferencesKey("widget_accent_hex")
         val WIDGET_TRANSPARENT_BG = booleanPreferencesKey("widget_transparent_bg")
+        val LOCAL_OFFLINE_MODE = booleanPreferencesKey("local_offline_mode")
+        val LOCK_ON_LAUNCH_ENABLED = booleanPreferencesKey("lock_on_launch_enabled")
     }
 
     val cachedSettings: Flow<LocalCachedSettings> = context.vnutryankaDataStore.data.map { prefs ->
@@ -248,7 +252,9 @@ class LocalPreferencesStore(private val context: Context) {
             widgetCornerDp = prefs[Keys.WIDGET_CORNER_DP] ?: 12,
             widgetElevationDp = prefs[Keys.WIDGET_ELEVATION_DP] ?: 2,
             widgetAccentHex = prefs[Keys.WIDGET_ACCENT_HEX].orEmpty(),
-            widgetTransparentBg = prefs[Keys.WIDGET_TRANSPARENT_BG] ?: false
+            widgetTransparentBg = prefs[Keys.WIDGET_TRANSPARENT_BG] ?: false,
+            localOfflineMode = prefs[Keys.LOCAL_OFFLINE_MODE] ?: false,
+            lockOnLaunchEnabled = prefs[Keys.LOCK_ON_LAUNCH_ENABLED] ?: false
         )
     }
 
@@ -333,12 +339,26 @@ class LocalPreferencesStore(private val context: Context) {
     suspend fun saveSecurityConfig(
         customPinCode: String? = null,
         biometricEnabled: Boolean? = null,
-        securityOnboardingShown: Boolean? = null
+        securityOnboardingShown: Boolean? = null,
+        lockOnLaunchEnabled: Boolean? = null
     ) {
         context.vnutryankaDataStore.edit { prefs ->
             customPinCode?.let { prefs[Keys.CUSTOM_PIN_CODE] = it }
             biometricEnabled?.let { prefs[Keys.BIOMETRIC_ENABLED] = it }
             securityOnboardingShown?.let { prefs[Keys.SECURITY_ONBOARDING_SHOWN] = it }
+            lockOnLaunchEnabled?.let { prefs[Keys.LOCK_ON_LAUNCH_ENABLED] = it }
+        }
+    }
+
+    suspend fun saveLocalOfflineMode(enabled: Boolean) {
+        context.vnutryankaDataStore.edit { prefs ->
+            prefs[Keys.LOCAL_OFFLINE_MODE] = enabled
+        }
+    }
+
+    suspend fun saveLockOnLaunchEnabled(enabled: Boolean) {
+        context.vnutryankaDataStore.edit { prefs ->
+            prefs[Keys.LOCK_ON_LAUNCH_ENABLED] = enabled
         }
     }
 

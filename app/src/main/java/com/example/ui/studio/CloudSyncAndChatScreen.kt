@@ -5,7 +5,6 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -14,13 +13,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -44,7 +43,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -71,8 +69,12 @@ import com.example.data.model.ThemeCatalog
 import com.example.data.model.UiState
 import com.example.data.model.parseHexColor
 import com.example.ui.auth.onGoogleSignInClicked
-import com.example.ui.launcher.MetroOptionTileChip
-import com.example.ui.launcher.lumiaGradientBrush
+import com.example.ui.theme.LiquidGlassChip
+import com.example.ui.theme.LiquidGlassDefaults
+import com.example.ui.theme.LiquidGlassIconBadge
+import com.example.ui.theme.LiquidGlassPillButton
+import com.example.ui.theme.LiquidGlassSurface
+import com.example.ui.theme.LiquidGlassTier
 import com.example.ui.theme.LocalAtelierColors
 import com.example.viewmodel.CollabChatViewModel
 
@@ -95,6 +97,8 @@ fun CloudSyncAndChatScreen(
     BackHandler { onBack() }
 
     val atelier = LocalAtelierColors.current
+    val isDark = atelier.isDark
+    val glassAccent = LiquidGlassDefaults.SignatureCobalt
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val credentialManager = remember { CredentialManager.create(context) }
@@ -115,98 +119,118 @@ fun CloudSyncAndChatScreen(
     }
 
     Scaffold(
-        containerColor = atelier.background
+        containerColor = Color.Transparent,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0)
     ) { innerPadding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .statusBarsPadding()
-                .navigationBarsPadding()
         ) {
-            Row(
+            LiquidGlassSurface(
+                tier = LiquidGlassTier.ELEVATED,
+                shape = RoundedCornerShape(22.dp),
+                isDark = isDark,
+                accentColor = glassAccent,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
             ) {
-                Surface(
-                    onClick = onBack,
-                    shape = RoundedCornerShape(2.dp),
-                    color = atelier.surface,
-                    border = BorderStroke(1.dp, atelier.ink),
-                    modifier = Modifier.size(42.dp).testTag("cloud_back_button")
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Назад", tint = atelier.ink)
-                    }
-                }
-                Spacer(Modifier.width(12.dp))
-                Column {
-                    Text("облако и чат", style = MaterialTheme.typography.headlineMedium, color = atelier.ink)
-                    Text(
-                        "Резервные копии настроек лаунчера и комнаты для обмена темами",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = atelier.ink.copy(alpha = 0.68f)
+                    LiquidGlassIconBadge(
+                        icon = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = "Назад",
+                        onClick = onBack,
+                        size = 44.dp,
+                        isDark = isDark,
+                        accentColor = glassAccent,
+                        modifier = Modifier.testTag("cloud_back_button")
                     )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Облако и чат",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = atelier.ink
+                        )
+                        Text(
+                            text = "Резервные копии лаунчера и комнаты для обмена темами",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = atelier.ink.copy(alpha = 0.72f)
+                        )
+                    }
                 }
             }
 
-            // Metro Pivot Tabs
-            Row(
+            // Liquid Glass Pivot Segment Switcher
+            LiquidGlassSurface(
+                tier = LiquidGlassTier.SUBTLE,
+                shape = RoundedCornerShape(18.dp),
+                isDark = isDark,
+                accentColor = glassAccent,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(20.dp)
+                    .padding(horizontal = 16.dp, vertical = 4.dp),
+                contentPadding = PaddingValues(6.dp)
             ) {
-                listOf(
-                    Triple(0, "копии и облако", "tab_cloud_backups"),
-                    Triple(1, "чат по ссылке", "tab_collab_chat")
-                ).forEach { (idx, title, tag) ->
-                    val active = selectedTab == idx
-                    Column(
-                        modifier = Modifier
-                            .clickable { selectedTab = idx }
-                            .testTag(tag)
-                    ) {
-                        Text(
-                            text = title,
-                            style = MaterialTheme.typography.titleLarge,
-                            color = if (active) atelier.ink else atelier.ink.copy(alpha = 0.35f)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    listOf(
+                        Triple(0, "Копии и облако", "tab_cloud_backups"),
+                        Triple(1, "Чат по ссылке", "tab_collab_chat")
+                    ).forEach { (idx, title, tag) ->
+                        LiquidGlassChip(
+                            label = title,
+                            selected = selectedTab == idx,
+                            isDark = isDark,
+                            accentColor = glassAccent,
+                            onClick = { selectedTab = idx },
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag(tag)
                         )
-                        if (active) {
-                            Spacer(Modifier.height(2.dp))
-                            Box(Modifier.width(48.dp).height(3.dp).background(atelier.accent))
-                        }
                     }
                 }
             }
 
             if (isLocalPreview) {
-                Surface(
-                    shape = RoundedCornerShape(2.dp),
-                    color = atelier.surface,
-                    border = BorderStroke(1.2.dp, atelier.accent),
+                LiquidGlassSurface(
+                    tier = LiquidGlassTier.ELEVATED,
+                    shape = RoundedCornerShape(22.dp),
+                    isDark = isDark,
+                    accentColor = glassAccent,
+                    highlighted = true,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 6.dp)
+                        .padding(horizontal = 16.dp, vertical = 6.dp),
+                    contentPadding = PaddingValues(14.dp)
                 ) {
-                    Column(
-                        modifier = Modifier.padding(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
-                            text = "Локальный режим (ПИН 1111)",
+                            text = "Локальный режим (без облака)",
                             style = MaterialTheme.typography.titleSmall,
                             color = atelier.ink,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = "Копии и чаты работают локально на устройстве. Войдите через Google, чтобы переносить их на другие устройства в облаке.",
+                            text = "Копии и чаты сохраняются локально на устройстве. Войдите через Google, чтобы включить синхронизацию с Firestore.",
                             style = MaterialTheme.typography.labelSmall,
-                            color = atelier.ink.copy(alpha = 0.76f)
+                            color = atelier.ink.copy(alpha = 0.78f)
                         )
-                        Surface(
+                        LiquidGlassPillButton(
+                            text = if (isGoogleSigningIn) "Вход..." else "Войти через Google (включить облако)",
+                            icon = Icons.Default.Login,
+                            accentColor = glassAccent,
+                            isDark = isDark,
+                            primary = true,
+                            enabled = !isGoogleSigningIn,
                             onClick = {
                                 if (!isGoogleSigningIn) {
                                     isGoogleSigningIn = true
@@ -228,28 +252,10 @@ fun CloudSyncAndChatScreen(
                                     )
                                 }
                             },
-                            shape = RoundedCornerShape(2.dp),
-                            color = Color.Transparent,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(2.dp))
-                                .background(lumiaGradientBrush(atelier.accent))
                                 .testTag("cloud_upgrade_google_button")
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(vertical = 11.dp),
-                                horizontalArrangement = Arrangement.Center,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                if (isGoogleSigningIn) {
-                                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = Color.White)
-                                } else {
-                                    Icon(Icons.Default.Login, contentDescription = null, modifier = Modifier.size(18.dp), tint = Color.White)
-                                    Spacer(Modifier.width(8.dp))
-                                    Text("Войти через Google", color = Color.White, style = MaterialTheme.typography.labelLarge)
-                                }
-                            }
-                        }
+                        )
                     }
                 }
             }
@@ -309,6 +315,8 @@ private fun CloudBackupsTab(
     onDeleteBackup: (String) -> Unit
 ) {
     val atelier = LocalAtelierColors.current
+    val isDark = atelier.isDark
+    val glassAccent = LiquidGlassDefaults.SignatureCobalt
     var backupLabel by remember { mutableStateOf("Снимок мастерской") }
 
     LazyColumn(
@@ -316,90 +324,102 @@ private fun CloudBackupsTab(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
-            Surface(
-                shape = RoundedCornerShape(2.dp),
-                color = atelier.surface,
-                border = BorderStroke(1.dp, atelier.hairline),
-                modifier = Modifier.fillMaxWidth()
+            LiquidGlassSurface(
+                tier = LiquidGlassTier.ELEVATED,
+                shape = RoundedCornerShape(22.dp),
+                isDark = isDark,
+                accentColor = glassAccent,
+                modifier = Modifier.fillMaxWidth(),
+                contentPadding = PaddingValues(16.dp)
             ) {
-                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Сохранение копии интерфейса", style = MaterialTheme.typography.titleLarge, color = atelier.ink)
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Сохранение копии интерфейса", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = atelier.ink)
                     Text(
                         "Запоминает выбранную тему, сетку, жесты, обои и расположение плиток — можно вернуть в один клик",
                         style = MaterialTheme.typography.bodySmall,
-                        color = atelier.ink.copy(alpha = 0.72f)
+                        color = atelier.ink.copy(alpha = 0.74f)
                     )
                     OutlinedTextField(
                         value = backupLabel,
                         onValueChange = { backupLabel = it },
                         label = { Text("Название резервной копии") },
                         singleLine = true,
-                        shape = RoundedCornerShape(2.dp),
+                        shape = RoundedCornerShape(14.dp),
                         modifier = Modifier.fillMaxWidth()
                     )
-                    Surface(
+                    LiquidGlassPillButton(
+                        text = "Создать точку восстановления",
+                        icon = Icons.Default.CloudUpload,
+                        accentColor = glassAccent,
+                        isDark = isDark,
+                        primary = true,
                         onClick = { onCreateBackup(backupLabel) },
-                        shape = RoundedCornerShape(2.dp),
-                        color = Color.Transparent,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(2.dp))
-                            .background(lumiaGradientBrush(atelier.accent))
                             .testTag("create_backup_button")
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(vertical = 12.dp),
-                            horizontalArrangement = Arrangement.Center,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(Icons.Default.CloudUpload, contentDescription = null, tint = Color.White)
-                            Spacer(Modifier.width(8.dp))
-                            Text("Создать точку восстановления", color = Color.White, style = MaterialTheme.typography.titleSmall)
-                        }
-                    }
+                    )
                 }
             }
         }
 
         when (backupsState) {
-            is UiState.Loading -> item { CircularProgressIndicator(color = atelier.accent) }
+            is UiState.Loading -> item { CircularProgressIndicator(color = glassAccent) }
             is UiState.Error -> item { Text(backupsState.message, color = atelier.secondaryAccent) }
             is UiState.Success -> {
                 if (backupsState.data.isEmpty()) {
                     item {
-                        Text(
-                            "Резервных копий пока нет. Нажмите «Создать точку восстановления» выше.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = atelier.ink.copy(alpha = 0.7f)
-                        )
+                        LiquidGlassSurface(
+                            tier = LiquidGlassTier.SUBTLE,
+                            shape = RoundedCornerShape(18.dp),
+                            isDark = isDark,
+                            accentColor = glassAccent,
+                            modifier = Modifier.fillMaxWidth(),
+                            contentPadding = PaddingValues(16.dp)
+                        ) {
+                            Text(
+                                "Резервных копий пока нет. Нажмите «Создать точку восстановления» выше.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = atelier.ink.copy(alpha = 0.76f)
+                            )
+                        }
                     }
                 } else {
                     items(backupsState.data, key = { it.id }) { bkp ->
-                        Surface(
-                            shape = RoundedCornerShape(2.dp),
-                            color = atelier.surface,
-                            border = BorderStroke(1.dp, atelier.hairline),
-                            modifier = Modifier.fillMaxWidth()
+                        LiquidGlassSurface(
+                            tier = LiquidGlassTier.CARD,
+                            shape = RoundedCornerShape(20.dp),
+                            isDark = isDark,
+                            accentColor = glassAccent,
+                            modifier = Modifier.fillMaxWidth(),
+                            contentPadding = PaddingValues(14.dp)
                         ) {
-                            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    Text(bkp.label, style = MaterialTheme.typography.titleMedium, color = atelier.ink)
-                                    Text(bkp.deviceName, style = MaterialTheme.typography.labelSmall, color = atelier.accent)
+                                    Text(bkp.label, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = atelier.ink)
+                                    Text(bkp.deviceName, style = MaterialTheme.typography.labelSmall, color = glassAccent, fontWeight = FontWeight.SemiBold)
                                 }
-                                Text(bkp.summary, style = MaterialTheme.typography.bodyMedium, color = atelier.ink.copy(alpha = 0.72f))
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    OutlinedButton(
+                                Text(bkp.summary, style = MaterialTheme.typography.bodyMedium, color = atelier.ink.copy(alpha = 0.76f))
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    LiquidGlassPillButton(
+                                        text = "Восстановить",
+                                        icon = Icons.Default.Restore,
+                                        accentColor = glassAccent,
+                                        isDark = isDark,
+                                        primary = false,
                                         onClick = { onRestoreBackup(bkp) },
-                                        shape = RoundedCornerShape(2.dp),
                                         modifier = Modifier.weight(1f)
-                                    ) {
-                                        Icon(Icons.Default.Restore, contentDescription = null, modifier = Modifier.size(16.dp))
-                                        Spacer(Modifier.width(6.dp))
-                                        Text("Восстановить")
-                                    }
-                                    IconButton(onClick = { onDeleteBackup(bkp.id) }) {
-                                        Icon(Icons.Default.Delete, contentDescription = "Удалить", tint = atelier.secondaryAccent)
-                                    }
+                                    )
+                                    LiquidGlassIconBadge(
+                                        icon = Icons.Default.Delete,
+                                        contentDescription = "Удалить",
+                                        onClick = { onDeleteBackup(bkp.id) },
+                                        size = 48.dp,
+                                        isDark = isDark,
+                                        accentColor = atelier.secondaryAccent
+                                    )
                                 }
                             }
                         }
@@ -427,6 +447,8 @@ private fun CollabChatTab(
     onClearNotice: () -> Unit
 ) {
     val atelier = LocalAtelierColors.current
+    val isDark = atelier.isDark
+    val glassAccent = LiquidGlassDefaults.SignatureCobalt
     var newRoomTitle by remember { mutableStateOf("Студия @vnutryanka") }
     var inviteInput by remember { mutableStateOf("") }
     var messageText by remember { mutableStateOf("") }
@@ -441,30 +463,37 @@ private fun CollabChatTab(
     ) {
         if (chatNotice != null) {
             item {
-                Surface(
+                LiquidGlassSurface(
+                    tier = LiquidGlassTier.ELEVATED,
+                    shape = RoundedCornerShape(16.dp),
+                    isDark = isDark,
+                    accentColor = glassAccent,
+                    highlighted = true,
                     onClick = onClearNotice,
-                    shape = RoundedCornerShape(2.dp),
-                    color = atelier.ink
+                    modifier = Modifier.fillMaxWidth(),
+                    contentPadding = PaddingValues(12.dp)
                 ) {
-                    Text(chatNotice, color = atelier.background, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(10.dp))
+                    Text(chatNotice, color = atelier.ink, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
                 }
             }
         }
 
-        // Clear explanation + compact Create/Join box
+        // Create / Join glass panel
         item {
-            Surface(
-                shape = RoundedCornerShape(2.dp),
-                color = atelier.surface,
-                border = BorderStroke(1.dp, atelier.hairline),
-                modifier = Modifier.fillMaxWidth()
+            LiquidGlassSurface(
+                tier = LiquidGlassTier.ELEVATED,
+                shape = RoundedCornerShape(22.dp),
+                isDark = isDark,
+                accentColor = glassAccent,
+                modifier = Modifier.fillMaxWidth(),
+                contentPadding = PaddingValues(14.dp)
             ) {
-                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Комнаты общения и обмена темами", style = MaterialTheme.typography.titleMedium, color = atelier.ink)
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Комнаты общения и обмена темами", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = atelier.ink)
                     Text(
                         "Создайте свою комнату или введите код приглашения — переписка и ссылка для друзей сразу откроются ниже.",
                         style = MaterialTheme.typography.labelSmall,
-                        color = atelier.ink.copy(alpha = 0.7f)
+                        color = atelier.ink.copy(alpha = 0.72f)
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         OutlinedTextField(
@@ -472,23 +501,19 @@ private fun CollabChatTab(
                             onValueChange = { newRoomTitle = it },
                             label = { Text("Название новой комнаты") },
                             singleLine = true,
-                            shape = RoundedCornerShape(2.dp),
+                            shape = RoundedCornerShape(14.dp),
                             modifier = Modifier.weight(1f)
                         )
-                        Surface(
+                        LiquidGlassPillButton(
+                            text = "Создать",
+                            accentColor = glassAccent,
+                            isDark = isDark,
+                            primary = true,
                             onClick = { onCreateRoom(newRoomTitle) },
-                            shape = RoundedCornerShape(2.dp),
-                            color = Color.Transparent,
                             modifier = Modifier
-                                .height(52.dp)
-                                .clip(RoundedCornerShape(2.dp))
-                                .background(lumiaGradientBrush(atelier.accent))
+                                .heightIn(min = 50.dp)
                                 .testTag("create_chat_room_button")
-                        ) {
-                            Box(modifier = Modifier.padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
-                                Text("Создать", color = Color.White, style = MaterialTheme.typography.labelLarge)
-                            }
-                        }
+                        )
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         OutlinedTextField(
@@ -496,18 +521,20 @@ private fun CollabChatTab(
                             onValueChange = { inviteInput = it },
                             label = { Text("Код приглашения или ссылка") },
                             singleLine = true,
-                            shape = RoundedCornerShape(2.dp),
+                            shape = RoundedCornerShape(14.dp),
                             modifier = Modifier.weight(1f)
                         )
-                        OutlinedButton(
+                        LiquidGlassPillButton(
+                            text = "Войти",
+                            icon = Icons.Default.Link,
+                            accentColor = glassAccent,
+                            isDark = isDark,
+                            primary = false,
                             onClick = { if (inviteInput.isNotBlank()) onJoinRoom(inviteInput) },
-                            shape = RoundedCornerShape(2.dp),
-                            modifier = Modifier.height(52.dp).testTag("join_chat_room_button")
-                        ) {
-                            Icon(Icons.Default.Link, contentDescription = null)
-                            Spacer(Modifier.width(4.dp))
-                            Text("Войти")
-                        }
+                            modifier = Modifier
+                                .heightIn(min = 50.dp)
+                                .testTag("join_chat_room_button")
+                        )
                     }
                 }
             }
@@ -516,14 +543,15 @@ private fun CollabChatTab(
         // Room switcher immediately below create/join
         if (rooms.isNotEmpty()) {
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Ваши комнаты (${rooms.size}):", style = MaterialTheme.typography.labelMedium, color = atelier.ink)
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Ваши комнаты (${rooms.size}):", style = MaterialTheme.typography.labelMedium, color = atelier.ink, fontWeight = FontWeight.Bold)
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         items(rooms, key = { it.id }) { room ->
-                            MetroOptionTileChip(
-                                selected = room.id == activeRoom?.id,
+                            LiquidGlassChip(
                                 label = "${room.title} · ${room.inviteCode}",
-                                cornerDp = 2,
+                                selected = room.id == activeRoom?.id,
+                                isDark = isDark,
+                                accentColor = glassAccent,
                                 onClick = { onSelectRoom(room.id) }
                             )
                         }
@@ -534,52 +562,70 @@ private fun CollabChatTab(
 
         if (activeRoom != null) {
             item {
-                Surface(
-                    shape = RoundedCornerShape(2.dp),
-                    color = atelier.surface,
-                    border = BorderStroke(1.2.dp, atelier.accent),
-                    modifier = Modifier.fillMaxWidth()
+                LiquidGlassSurface(
+                    tier = LiquidGlassTier.ELEVATED,
+                    shape = RoundedCornerShape(20.dp),
+                    isDark = isDark,
+                    accentColor = glassAccent,
+                    highlighted = true,
+                    modifier = Modifier.fillMaxWidth(),
+                    contentPadding = PaddingValues(14.dp)
                 ) {
                     Row(
-                        modifier = Modifier.padding(12.dp),
+                        modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(activeRoom.title, style = MaterialTheme.typography.titleMedium, color = atelier.ink)
+                            Text(activeRoom.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = atelier.ink)
                             Text(
                                 "Ссылка: vnutryanka://chat/${activeRoom.inviteCode} · Участников: ${activeRoom.memberUids.size}",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = atelier.accent
+                                color = glassAccent
                             )
                         }
-                        IconButton(onClick = { onCopyInviteLink(activeRoom.inviteCode) }) {
-                            Icon(Icons.Default.ContentCopy, contentDescription = "Копировать ссылку")
-                        }
-                        IconButton(onClick = { onShareInviteLink(activeRoom.inviteCode) }) {
-                            Icon(Icons.Default.Share, contentDescription = "Поделиться ссылкой")
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            LiquidGlassIconBadge(
+                                icon = Icons.Default.ContentCopy,
+                                contentDescription = "Копировать ссылку",
+                                onClick = { onCopyInviteLink(activeRoom.inviteCode) },
+                                size = 44.dp,
+                                isDark = isDark,
+                                accentColor = glassAccent
+                            )
+                            LiquidGlassIconBadge(
+                                icon = Icons.Default.Share,
+                                contentDescription = "Поделиться ссылкой",
+                                onClick = { onShareInviteLink(activeRoom.inviteCode) },
+                                size = 44.dp,
+                                isDark = isDark,
+                                accentColor = glassAccent
+                            )
                         }
                     }
                 }
             }
 
             when (messagesState) {
-                is UiState.Loading -> item { CircularProgressIndicator(color = atelier.accent) }
+                is UiState.Loading -> item { CircularProgressIndicator(color = glassAccent) }
                 is UiState.Error -> item { Text(messagesState.message, color = atelier.secondaryAccent) }
                 is UiState.Success -> {
                     items(messagesState.data, key = { it.id }) { msg ->
                         val isMine = msg.senderId == currentUserId
-                        Surface(
-                            shape = RoundedCornerShape(2.dp),
-                            color = if (isMine) atelier.accent.copy(alpha = 0.14f) else atelier.surface,
-                            border = BorderStroke(1.dp, atelier.hairline),
-                            modifier = Modifier.fillMaxWidth()
+                        LiquidGlassSurface(
+                            tier = if (isMine) LiquidGlassTier.ELEVATED else LiquidGlassTier.CARD,
+                            shape = RoundedCornerShape(18.dp),
+                            isDark = isDark,
+                            accentColor = glassAccent,
+                            highlighted = isMine,
+                            modifier = Modifier.fillMaxWidth(),
+                            contentPadding = PaddingValues(12.dp)
                         ) {
-                            Column(modifier = Modifier.padding(12.dp)) {
-                                Text(msg.senderName, style = MaterialTheme.typography.labelSmall, color = atelier.accent, fontWeight = FontWeight.Bold)
+                            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text(msg.senderName, style = MaterialTheme.typography.labelSmall, color = glassAccent, fontWeight = FontWeight.Bold)
                                 Text(msg.text, style = MaterialTheme.typography.bodyLarge, color = atelier.ink)
                                 if (msg.sharedPresetName.isNotBlank()) {
-                                    Spacer(Modifier.height(6.dp))
+                                    Spacer(Modifier.height(4.dp))
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Box(
                                             modifier = Modifier
@@ -598,41 +644,38 @@ private fun CollabChatTab(
             }
 
             item {
-                MetroOptionTileChip(
-                    selected = sharePreset,
+                LiquidGlassChip(
                     label = if (sharePreset) "✓ Тема «${ThemeCatalog.byId(profile.activeThemeId).name}» прикреплена" else "+ Прикрепить текущую тему к сообщению",
-                    cornerDp = 2,
+                    selected = sharePreset,
+                    isDark = isDark,
+                    accentColor = glassAccent,
                     onClick = { sharePreset = !sharePreset }
                 )
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     OutlinedTextField(
                         value = messageText,
                         onValueChange = { messageText = it },
                         placeholder = { Text("Написать сообщение в комнату...") },
                         singleLine = true,
-                        shape = RoundedCornerShape(2.dp),
+                        shape = RoundedCornerShape(16.dp),
                         modifier = Modifier.weight(1f).testTag("chat_message_input")
                     )
-                    Surface(
+                    LiquidGlassIconBadge(
+                        icon = Icons.AutoMirrored.Filled.Send,
+                        contentDescription = "Отправить",
                         onClick = {
                             if (messageText.isNotBlank()) {
                                 onSendMessage(activeRoom, messageText, sharePreset)
                                 messageText = ""
                             }
                         },
-                        shape = RoundedCornerShape(2.dp),
-                        color = Color.Transparent,
-                        modifier = Modifier
-                            .height(54.dp)
-                            .clip(RoundedCornerShape(2.dp))
-                            .background(lumiaGradientBrush(atelier.accent))
-                            .testTag("send_chat_message_button")
-                    ) {
-                        Box(modifier = Modifier.padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
-                            Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Отправить", tint = Color.White)
-                        }
-                    }
+                        size = 52.dp,
+                        isDark = isDark,
+                        accentColor = glassAccent,
+                        highlighted = true,
+                        modifier = Modifier.testTag("send_chat_message_button")
+                    )
                 }
             }
         }

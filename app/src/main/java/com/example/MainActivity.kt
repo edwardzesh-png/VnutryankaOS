@@ -15,6 +15,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -41,9 +42,10 @@ import com.example.system.MediaSessionBridge
 import com.example.system.SystemIntegrationHelper
 import com.example.ui.auth.AuthScreen
 import com.example.ui.auth.attemptAutoSignIn
-import com.example.ui.common.SecurityOnboardingDialog
 import com.example.ui.common.SystemIntegrationPromptDialog
 import com.example.ui.launcher.LauncherDesktopScreen
+import com.example.ui.launcher.LiquidGlassLockScreen
+import com.example.ui.navigation.VnutryankaNavigationShell
 import com.example.ui.studio.CloudSyncAndChatScreen
 import com.example.ui.studio.CustomizationHubScreen
 import com.example.ui.studio.IconEditorScreen
@@ -51,12 +53,12 @@ import com.example.ui.studio.InteractiveLauncherGuideScreen
 import com.example.ui.studio.LockScreenStudioScreen
 import com.example.ui.studio.PhotoEditorScreen
 import com.example.ui.studio.ThemeAndWidgetsEditorScreen
-import com.example.ui.studio.ThemeEditorScreen
 import com.example.ui.studio.ThemedSystemAppsScreen
 import com.example.ui.studio.ThemesManagerScreen
 import com.example.ui.studio.WidgetsAndExtensionsScreen
 import com.example.ui.studio.WinSettingsScreen
-import com.example.ui.navigation.VnutryankaNavigationShell
+import com.example.ui.theme.LiquidGlassDefaults
+import com.example.ui.theme.VnutryankaFrostedBackdrop
 import com.example.ui.theme.VnutryankaTheme
 import com.example.viewmodel.CollabChatViewModel
 import com.example.viewmodel.LauncherViewModel
@@ -65,6 +67,8 @@ import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.FirebaseFirestore
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 
 class MainActivity : FragmentActivity() {
     private var inviteDeepLinkCode by mutableStateOf<String?>(null)
@@ -117,17 +121,18 @@ fun VnutryankaRoot(
     val scope = rememberCoroutineScope()
     val credentialManager = remember { CredentialManager.create(context) }
     val rootPrefs = remember(context) { LocalPreferencesStore(context.applicationContext) }
-    val rootCachedSettings by rootPrefs.cachedSettings.collectAsStateWithLifecycle(initialValue = LocalCachedSettings())
+    val loadedSettings by rootPrefs.cachedSettings
+        .map<LocalCachedSettings, LocalCachedSettings?> { it }
+        .collectAsStateWithLifecycle(initialValue = null)
 
     var currentUser by remember { mutableStateOf(Firebase.auth.currentUser) }
     var autoSignInChecked by remember { mutableStateOf(Firebase.auth.currentUser != null) }
-    var pinPreviewUnlocked by remember { mutableStateOf(false) }
 
     DisposableEffect(Unit) {
         val listener = FirebaseAuth.AuthStateListener { auth ->
             currentUser = auth.currentUser
             if (auth.currentUser != null) {
-                pinPreviewUnlocked = false
+                scope.launch { rootPrefs.saveLocalOfflineMode(false) }
             }
         }
         Firebase.auth.addAuthStateListener(listener)
@@ -141,6 +146,7 @@ fun VnutryankaRoot(
                 credentialManager = credentialManager,
                 onAuthSuccess = {
                     currentUser = Firebase.auth.currentUser
+                    scope.launch { rootPrefs.saveLocalOfflineMode(false) }
                     autoSignInChecked = true
                 },
                 onUnauthenticated = {
@@ -152,58 +158,70 @@ fun VnutryankaRoot(
     }
 
     val user = currentUser
-    val rootTheme = ThemeCatalog.byId(rootCachedSettings.activeThemeId)
-    if (!autoSignInChecked) {
+    val effectiveSettings = loadedSettings ?: LocalCachedSettings()
+    val rootTheme = ThemeCatalog.byId(effectiveSettings.activeThemeId)
+
+    if (!autoSignInChecked || loadedSettings == null) {
         VnutryankaTheme(
             theme = rootTheme,
-            darkTheme = rootCachedSettings.darkMode,
-            customPrimaryHex = rootCachedSettings.customPrimaryHex,
-            customAccentHex = rootCachedSettings.customAccentHex.ifBlank { null },
-            customBackgroundHex = rootCachedSettings.customBackgroundHex,
-            customSurfaceHex = rootCachedSettings.customSurfaceHex,
-            customInkHex = rootCachedSettings.customInkHex,
-            studioStyleId = rootCachedSettings.studioStyleId,
-            studioChromePaletteId = rootCachedSettings.studioChromePaletteId
+            darkTheme = effectiveSettings.darkMode,
+            customPrimaryHex = effectiveSettings.customPrimaryHex,
+            customAccentHex = effectiveSettings.customAccentHex.ifBlank { null },
+            customBackgroundHex = effectiveSettings.customBackgroundHex,
+            customSurfaceHex = effectiveSettings.customSurfaceHex,
+            customInkHex = effectiveSettings.customInkHex,
+            studioStyleId = effectiveSettings.studioStyleId,
+            studioChromePaletteId = effectiveSettings.studioChromePaletteId
         ) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator()
+            VnutryankaFrostedBackdrop(
+                isDark = effectiveSettings.darkMode,
+                accentColor = LiquidGlassDefaults.SignatureCobalt
+            ) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(color = LiquidGlassDefaults.SignatureCobalt)
+                }
             }
         }
-    } else if (user == null && !pinPreviewUnlocked) {
+    } else if (user == null && !effectiveSettings.localOfflineMode) {
         VnutryankaTheme(
             theme = rootTheme,
-            darkTheme = rootCachedSettings.darkMode,
-            customPrimaryHex = rootCachedSettings.customPrimaryHex,
-            customAccentHex = rootCachedSettings.customAccentHex.ifBlank { null },
-            customBackgroundHex = rootCachedSettings.customBackgroundHex,
-            customSurfaceHex = rootCachedSettings.customSurfaceHex,
-            customInkHex = rootCachedSettings.customInkHex,
-            studioStyleId = rootCachedSettings.studioStyleId,
-            studioChromePaletteId = rootCachedSettings.studioChromePaletteId
+            darkTheme = effectiveSettings.darkMode,
+            customPrimaryHex = effectiveSettings.customPrimaryHex,
+            customAccentHex = effectiveSettings.customAccentHex.ifBlank { null },
+            customBackgroundHex = effectiveSettings.customBackgroundHex,
+            customSurfaceHex = effectiveSettings.customSurfaceHex,
+            customInkHex = effectiveSettings.customInkHex,
+            studioStyleId = effectiveSettings.studioStyleId,
+            studioChromePaletteId = effectiveSettings.studioChromePaletteId
         ) {
             AuthScreen(
-                expectedPinCode = rootCachedSettings.customPinCode,
-                biometricEnabled = rootCachedSettings.biometricEnabled,
-                onAuthSuccess = { currentUser = Firebase.auth.currentUser },
-                onPinPreviewUnlock = { pinPreviewUnlocked = true }
+                onAuthSuccess = {
+                    currentUser = Firebase.auth.currentUser
+                    scope.launch { rootPrefs.saveLocalOfflineMode(false) }
+                },
+                onContinueLocalOffline = {
+                    scope.launch { rootPrefs.saveLocalOfflineMode(true) }
+                }
             )
         }
     } else {
         val isLocalPreview = user == null
-        val uid = user?.uid ?: "preview_1111"
-        val displayName = user?.displayName ?: "Эдичка (Превью 1111)"
+        val uid = user?.uid ?: "local_offline_user"
+        val displayName = user?.displayName ?: "Локальный профиль"
         key(uid) {
             AuthenticatedLauncherApp(
                 currentUserId = uid,
                 initialDisplayName = displayName,
                 isLocalPreview = isLocalPreview,
-                unlockedViaPinSession = pinPreviewUnlocked,
+                initialLockRequired = effectiveSettings.lockOnLaunchEnabled,
                 pendingInviteCode = pendingInviteCode,
                 onConsumedInvite = onConsumedInvite,
-                onSwitchToGoogleSignIn = { pinPreviewUnlocked = false },
+                onSwitchToGoogleSignIn = {
+                    scope.launch { rootPrefs.saveLocalOfflineMode(false) }
+                },
                 onGoogleAuthSuccess = {
                     currentUser = Firebase.auth.currentUser
-                    pinPreviewUnlocked = false
+                    scope.launch { rootPrefs.saveLocalOfflineMode(false) }
                 }
             )
         }
@@ -215,7 +233,7 @@ private fun AuthenticatedLauncherApp(
     currentUserId: String,
     initialDisplayName: String,
     isLocalPreview: Boolean,
-    unlockedViaPinSession: Boolean,
+    initialLockRequired: Boolean,
     pendingInviteCode: String?,
     onConsumedInvite: () -> Unit,
     onSwitchToGoogleSignIn: () -> Unit,
@@ -280,6 +298,7 @@ private fun AuthenticatedLauncherApp(
     val pendingSystemAppTab by launcherViewModel.pendingSystemAppTab.collectAsStateWithLifecycle()
     val undoCount by launcherViewModel.undoCount.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    var sessionLocked by rememberSaveable(currentUserId) { mutableStateOf(initialLockRequired) }
 
     LaunchedEffect(Unit) {
         launcherViewModel.applySmartFocusIfNeeded(context)
@@ -594,7 +613,10 @@ private fun AuthenticatedLauncherApp(
                 onNavigate = { dest -> launcherViewModel.navigateTo(dest) },
                 onSetIconShape = { shape -> launcherViewModel.setIconShape(shape) },
                 onSetIconTintMode = { mode -> launcherViewModel.setIconTintMode(mode) },
-                onSetMetroTileStyle = { style -> launcherViewModel.setMetroTileStyle(style) }
+                onSetMetroTileStyle = { style -> launcherViewModel.setMetroTileStyle(style) },
+                onSelectDesignDirection = { style -> launcherViewModel.applyStudioDesign2Variant(style) },
+                onSelectDesktopLayout = { mode -> launcherViewModel.setDesktopLayout(mode) },
+                onSelectFontKey = { fontKey -> launcherViewModel.setFontStyle(fontKey) }
             )
 
             StudioDestination.WIN_SETTINGS -> WinSettingsScreen(
@@ -631,6 +653,7 @@ private fun AuthenticatedLauncherApp(
                 },
                 onSetCustomPinCode = { pin -> launcherViewModel.setCustomPinCode(pin) },
                 onSetBiometricEnabled = { enabled -> launcherViewModel.setBiometricEnabled(enabled) },
+                onSetLockOnLaunchEnabled = { enabled -> launcherViewModel.setLockOnLaunchEnabled(enabled) },
                 onSwitchToGoogleSignIn = onSwitchToGoogleSignIn,
                 onNotify = { msg -> launcherViewModel.postBanner(msg) },
                 backupsState = backupsState,
@@ -656,19 +679,7 @@ private fun AuthenticatedLauncherApp(
         }
     }
 
-        val showSecurityOnboarding = unlockedViaPinSession &&
-            !metroSettings.securityOnboardingShown &&
-            metroSettings.customPinCode == "1111"
-
-        // One-time prompt after first PIN 1111 login offering custom PIN or biometric unlock
-        if (showSecurityOnboarding) {
-            SecurityOnboardingDialog(
-                currentBiometricEnabled = metroSettings.biometricEnabled,
-                onSaveCustomPin = { newPin -> launcherViewModel.setCustomPinCode(newPin) },
-                onToggleBiometric = { enabled -> launcherViewModel.setBiometricEnabled(enabled) },
-                onKeepDefault = { launcherViewModel.markSecurityOnboardingShown() }
-            )
-        } else if (!metroSettings.systemPromptShown) {
+        if (!metroSettings.systemPromptShown && !sessionLocked) {
             val integrationStatus = remember(context, metroSettings.systemPromptShown) {
                 SystemIntegrationHelper.inspect(context)
             }
@@ -684,6 +695,14 @@ private fun AuthenticatedLauncherApp(
                     }
                 )
             }
+        }
+
+        if (sessionLocked) {
+            LiquidGlassLockScreen(
+                profile = profile,
+                metro = metroSettings,
+                onUnlock = { sessionLocked = false }
+            )
         }
     }
 }

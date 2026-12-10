@@ -1,40 +1,36 @@
 package com.example.ui.auth
 
-import android.app.Activity
 import android.content.Context
 import android.util.Log
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Backspace
-import androidx.compose.material.icons.filled.Fingerprint
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.Login
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material.icons.automirrored.rounded.Login
+import androidx.compose.material.icons.rounded.CloudOff
+import androidx.compose.material.icons.rounded.CloudSync
+import androidx.compose.material.icons.rounded.FolderSpecial
+import androidx.compose.material.icons.rounded.GridView
+import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -53,20 +49,22 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.credentials.ClearCredentialStateRequest
 import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
-import androidx.fragment.app.FragmentActivity
 import com.example.R
-import com.example.ui.common.BiometricAuthHelper
 import com.example.ui.common.VnutryankaAuthorSignature
-import com.example.ui.launcher.FrostedStampWatermark
+import com.example.ui.common.findFragmentActivity
+import com.example.ui.theme.LiquidGlassDefaults
+import com.example.ui.theme.LiquidGlassFeatureCapsule
+import com.example.ui.theme.LiquidGlassPillButton
+import com.example.ui.theme.LiquidGlassSurface
+import com.example.ui.theme.LiquidGlassTier
 import com.example.ui.theme.LocalAtelierColors
+import com.example.ui.theme.VnutryankaFrostedBackdrop
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
@@ -107,7 +105,8 @@ fun attemptAutoSignIn(
         .build()
     scope.launch {
         try {
-            val cred = credentialManager.getCredential(context, request).credential
+            val activity = context.findFragmentActivity() ?: context
+            val cred = credentialManager.getCredential(activity, request).credential
             if (cred is CustomCredential && cred.type == TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
                 val token = GoogleIdTokenCredential.createFrom(cred.data).idToken
                 Firebase.auth.signInWithCredential(GoogleAuthProvider.getCredential(token, null)).await()
@@ -139,9 +138,9 @@ fun onGoogleSignInClicked(
     val request = GetCredentialRequest.Builder().addCredentialOption(signInOption).build()
     scope.launch {
         try {
-            val activity = context as? Activity
+            val activity = context.findFragmentActivity()
                 ?: run {
-                    onAuthError("Требуется Activity-контекст для входа")
+                    onAuthError("Требуется Activity-контекст для входа через Google")
                     return@launch
                 }
             val cred = credentialManager.getCredential(activity, request).credential
@@ -181,413 +180,245 @@ fun signOut(
     }
 }
 
+/**
+ * Unified Vnutryanka Workshop — Liquid Glass Start Screen:
+ * - VnutryankaFrostedBackdrop (Wet Asphalt / Concrete + Cold Cobalt & Optical Cyan caustics + blurred logo stamp)
+ * - Top-left product header ("V.nutryanka.oS" + "от Внутрянка Workshop")
+ * - Hero card (LiquidGlassTier.ELEVATED, 28dp) with bespoke generated product artwork
+ * - 4 LiquidGlassFeatureCapsules showcasing key launcher capabilities
+ * - Primary Google Sign-In glass pill (54dp) + Secondary Offline Mode pill (50dp)
+ * - Exact 2-line centered Workshop footer
+ */
 @Composable
 fun AuthScreen(
-    expectedPinCode: String = "1111",
-    biometricEnabled: Boolean = false,
     onAuthSuccess: () -> Unit,
-    onPinPreviewUnlock: () -> Unit
+    onContinueLocalOffline: () -> Unit
 ) {
     val atelier = LocalAtelierColors.current
+    val isDark = atelier.isDark
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val credentialManager = remember { CredentialManager.create(context) }
-    val bioAvailable = remember(context) { BiometricAuthHelper.canUseBiometric(context) }
-    val isDefaultPin = expectedPinCode == "1111"
+    val credentialManager = remember(context) { CredentialManager.create(context) }
 
     var isLoading by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
-    var pinDigits by remember { mutableStateOf("") }
 
-    fun appendPinDigit(digit: String) {
-        if (pinDigits.length >= 4) return
-        val next = pinDigits + digit
-        pinDigits = next
-        errorMessage = null
-        if (next == expectedPinCode) {
-            onPinPreviewUnlock()
-        } else if (next.length == 4) {
-            errorMessage = if (isDefaultPin) {
-                "Неверный ПИН-код. Используйте 1111 для первого входа."
-            } else {
-                "Неверный ПИН-код. Попробуйте ещё раз или используйте биометрию."
-            }
-            pinDigits = ""
-        }
-    }
+    val primaryTextColor = if (isDark) Color(0xFFF3F6FA) else Color(0xFF0F172A)
+    val secondaryTextColor = if (isDark) Color(0xFF94A3B8) else Color(0xFF475569)
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color(0xFF0E1117))
+    VnutryankaFrostedBackdrop(
+        isDark = isDark,
+        accentColor = LiquidGlassDefaults.SignatureCobalt,
+        showWatermarkLogo = true
     ) {
-        // Textured matte background substrate from user attachment
-        Image(
-            painter = painterResource(id = R.drawable.bg_vnutryanka_slate_speckle),
-            contentDescription = null,
-            modifier = Modifier.fillMaxSize(),
-            contentScale = ContentScale.Crop,
-            alpha = 0.92f
-        )
-
-        // Subtle dark vignette substrate layer
-        Image(
-            painter = painterResource(id = R.drawable.bg_vnutryanka_dark_matte),
-            contentDescription = null,
-            modifier = Modifier.fillMaxSize(),
-            contentScale = ContentScale.Crop,
-            alpha = 0.48f
-        )
-
-        // Frosted-glass blurred watermark logo behind PIN keypad (like the reference screenshot)
-        FrostedStampWatermark(
-            isDark = true,
-            size = 330.dp,
-            blurRadius = 3.dp,
-            alphaValue = 0.25f,
-            modifier = Modifier
-                .align(Alignment.Center)
-                .offset(y = 20.dp)
-        )
-
-        // Corner readable stamp in bottom-right
-        FrostedStampWatermark(
-            isDark = true,
-            size = 210.dp,
-            blurRadius = 2.dp,
-            alphaValue = 0.16f,
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .offset(x = 44.dp, y = 40.dp)
-        )
-
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .safeDrawingPadding()
-                .padding(horizontal = 24.dp, vertical = 12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.SpaceBetween
+                .systemBarsPadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp, vertical = 16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // Top Brand Bar
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.08f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Image(
-                        painter = painterResource(id = R.drawable.img_vnutryanka_stamp_alpha),
-                        contentDescription = null,
-                        colorFilter = ColorFilter.tint(Color.White),
-                        modifier = Modifier.size(30.dp)
-                    )
-                }
-                Spacer(Modifier.width(12.dp))
-                Column {
-                    Text(
-                        text = stringResource(R.string.app_name),
-                        style = MaterialTheme.typography.titleLarge,
-                        color = Color.White
-                    )
-                    Text(
-                        text = "Внутрянка Workshop · est. 2026",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = Color.White.copy(alpha = 0.65f)
-                    )
-                }
-            }
-
-            // Center Lock & Frosted PIN Pad
             Column(
-                modifier = Modifier.widthIn(max = 380.dp).fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally
+                modifier = Modifier.widthIn(max = 520.dp).fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(56.dp)
-                        .clip(CircleShape)
-                        .background(Color(0xFF282D44).copy(alpha = 0.85f)),
-                    contentAlignment = Alignment.Center
+                // 1. Top-Left Header: Product Name + Workshop Attribution
+                Row(
+                    modifier = Modifier.fillMaxWidth().testTag("start_screen_header"),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.Lock,
-                        contentDescription = "Доступ",
-                        tint = Color(0xFFB8C0FF),
-                        modifier = Modifier.size(26.dp)
-                    )
-                }
-
-                Spacer(Modifier.height(12.dp))
-                Text(
-                    text = "V.nutryanka.oS",
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = Color.White,
-                    textAlign = TextAlign.Center
-                )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = if (isDefaultPin) {
-                        "Первый вход по ПИН 1111 (можно сменить после входа) или через Google"
-                    } else {
-                        "Введите ваш ПИН-код, используйте биометрию или войдите через Google"
-                    },
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = Color.White.copy(alpha = 0.72f),
-                    textAlign = TextAlign.Center
-                )
-
-                Spacer(Modifier.height(10.dp))
-                if (isDefaultPin) {
-                    Surface(
-                        onClick = onPinPreviewUnlock,
-                        shape = RoundedCornerShape(18.dp),
-                        color = Color.White.copy(alpha = 0.12f),
-                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f)),
-                        modifier = Modifier.testTag("quick_pin_chip")
+                    LiquidGlassSurface(
+                        tier = LiquidGlassTier.CARD,
+                        shape = CircleShape,
+                        isDark = isDark,
+                        accentColor = LiquidGlassDefaults.SignatureCobalt,
+                        modifier = Modifier.size(44.dp)
                     ) {
-                        Text(
-                            text = "Первый вход: ПИН-код 1111 (нажмите для входа)",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = Color.White.copy(alpha = 0.9f),
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
-                        )
-                    }
-                } else if (biometricEnabled || bioAvailable) {
-                    Surface(
-                        onClick = {
-                            val activity = context as? FragmentActivity
-                            if (activity != null && bioAvailable) {
-                                BiometricAuthHelper.launchBiometricPrompt(
-                                    activity = activity,
-                                    onSuccess = onPinPreviewUnlock,
-                                    onError = { msg -> errorMessage = msg }
-                                )
-                            } else {
-                                errorMessage = BiometricAuthHelper.availabilityHint(context)
-                            }
-                        },
-                        shape = RoundedCornerShape(18.dp),
-                        color = Color.White.copy(alpha = 0.12f),
-                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.22f)),
-                        modifier = Modifier.testTag("biometric_prompt_chip")
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Icon(Icons.Default.Fingerprint, contentDescription = null, tint = Color(0xFF9EA8FF), modifier = Modifier.size(16.dp))
-                            Text(
-                                text = "Войти по биометрии",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = Color.White.copy(alpha = 0.92f)
+                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Image(
+                                painter = painterResource(id = R.drawable.img_vnutryanka_stamp_alpha),
+                                contentDescription = stringResource(R.string.app_name),
+                                colorFilter = ColorFilter.tint(primaryTextColor),
+                                modifier = Modifier.size(28.dp)
                             )
                         }
                     }
-                }
-
-                Spacer(Modifier.height(16.dp))
-                // 4 PIN Dots
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(18.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    repeat(4) { idx ->
-                        val filled = idx < pinDigits.length
-                        Surface(
-                            modifier = Modifier.size(18.dp),
-                            shape = CircleShape,
-                            color = if (filled) Color.White else Color.Transparent,
-                            border = BorderStroke(1.5.dp, Color.White.copy(alpha = 0.55f))
-                        ) {}
+                    Column {
+                        Text(
+                            text = stringResource(R.string.app_name),
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = primaryTextColor
+                        )
+                        Text(
+                            text = "от Внутрянка Workshop",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (isDark) Color(0xFF93C5FD) else LiquidGlassDefaults.SignatureCobalt
+                        )
                     }
                 }
 
-                if (errorMessage != null) {
-                    Spacer(Modifier.height(10.dp))
-                    Text(
-                        text = errorMessage.orEmpty(),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = Color(0xFFFF8A80),
-                        textAlign = TextAlign.Center
+                // 2. Hero Block (LiquidGlassTier.ELEVATED, 28.dp)
+                LiquidGlassSurface(
+                    tier = LiquidGlassTier.ELEVATED,
+                    shape = RoundedCornerShape(28.dp),
+                    isDark = isDark,
+                    accentColor = LiquidGlassDefaults.SignatureCobalt,
+                    highlighted = true,
+                    modifier = Modifier.fillMaxWidth().testTag("start_hero_card"),
+                    contentPadding = PaddingValues(16.dp)
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Image(
+                            painter = painterResource(id = R.drawable.img_hero_liquid_launcher_1796893341322),
+                            contentDescription = "Иллюстрация интерфейса V.nutryanka.oS",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(168.dp)
+                                .clip(RoundedCornerShape(20.dp))
+                        )
+                        Text(
+                            text = "Авторский лаунчер с оптической глубиной",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = primaryTextColor
+                        )
+                        Text(
+                            text = "Живой Android-лаунчер с плитками Lumia, темами, редактором виджетов и студией кастомизации.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = secondaryTextColor
+                        )
+                    }
+                }
+
+                // 3. Key Feature Capsules (LiquidGlassTier.CARD)
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    LiquidGlassFeatureCapsule(
+                        icon = Icons.Rounded.GridView,
+                        title = "3 режима рабочего стола",
+                        subtitle = "Плитки Lumia, стиль Material и окна Win Desktop",
+                        isDark = isDark,
+                        accentColor = LiquidGlassDefaults.SignatureCobalt
+                    )
+                    LiquidGlassFeatureCapsule(
+                        icon = Icons.Rounded.Palette,
+                        title = "Редактор тем, шрифтов и виджетов",
+                        subtitle = "Палитры, Google Fonts, иконки и форма плиток на лету",
+                        isDark = isDark,
+                        accentColor = LiquidGlassDefaults.SignatureCobalt
+                    )
+                    LiquidGlassFeatureCapsule(
+                        icon = Icons.Rounded.FolderSpecial,
+                        title = "Умные папки и Фотостудия",
+                        subtitle = "Авто-категории, Сейф-папки и фильтры обоев",
+                        isDark = isDark,
+                        accentColor = LiquidGlassDefaults.SignatureCobalt
+                    )
+                    LiquidGlassFeatureCapsule(
+                        icon = Icons.Rounded.CloudSync,
+                        title = "Облако Firestore и офлайн-режим",
+                        subtitle = "Мгновенная синхронизация снимков или работа без аккаунта",
+                        isDark = isDark,
+                        accentColor = LiquidGlassDefaults.SignatureCobalt
                     )
                 }
 
-                Spacer(Modifier.height(18.dp))
-                // Frosted Glass Keypad Grid
-                val rows = listOf(
-                    listOf("1", "2", "3"),
-                    listOf("4", "5", "6"),
-                    listOf("7", "8", "9")
-                )
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    rows.forEach { row ->
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(20.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            row.forEach { digit ->
-                                FrostedKeypadButton(
-                                    label = digit,
-                                    tag = "pin_key_$digit",
-                                    onClick = { appendPinDigit(digit) }
-                                )
-                            }
-                        }
-                    }
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(20.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                if (errorMessage != null) {
+                    LiquidGlassSurface(
+                        tier = LiquidGlassTier.SUBTLE,
+                        shape = RoundedCornerShape(16.dp),
+                        isDark = isDark,
+                        accentColor = Color(0xFFEF4444),
+                        highlighted = true,
+                        modifier = Modifier.fillMaxWidth(),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp)
                     ) {
-                        // Biometric / Instant Default PIN 1111 shortcut
-                        Surface(
-                            onClick = {
-                                val activity = context as? FragmentActivity
-                                if ((biometricEnabled || !isDefaultPin) && activity != null && bioAvailable) {
-                                    BiometricAuthHelper.launchBiometricPrompt(
-                                        activity = activity,
-                                        onSuccess = onPinPreviewUnlock,
-                                        onError = { msg -> errorMessage = msg }
-                                    )
-                                } else if (isDefaultPin) {
-                                    onPinPreviewUnlock()
-                                } else {
-                                    errorMessage = BiometricAuthHelper.availabilityHint(context)
-                                }
-                            },
-                            shape = CircleShape,
-                            color = Color.White.copy(alpha = 0.1f),
-                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
-                            modifier = Modifier.size(66.dp).testTag("pin_quick_unlock_button")
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = Icons.Default.Fingerprint,
-                                    contentDescription = if (biometricEnabled || !isDefaultPin) "Вход по биометрии" else "Быстрый вход 1111",
-                                    tint = Color(0xFF9EA8FF),
-                                    modifier = Modifier.size(28.dp)
-                                )
-                            }
-                        }
-                        FrostedKeypadButton(
-                            label = "0",
-                            tag = "pin_key_0",
-                            onClick = { appendPinDigit("0") }
-                        )
-                        Surface(
-                            onClick = {
-                                if (pinDigits.isNotEmpty()) pinDigits = pinDigits.dropLast(1)
-                            },
-                            shape = CircleShape,
-                            color = Color.White.copy(alpha = 0.1f),
-                            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
-                            modifier = Modifier.size(66.dp).testTag("pin_backspace_button")
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.Backspace,
-                                    contentDescription = "Стереть",
-                                    tint = Color.White,
-                                    modifier = Modifier.size(22.dp)
-                                )
-                            }
-                        }
-                    }
-                }
-
-                Spacer(Modifier.height(16.dp))
-                // Real Google Sign-In button preserved for live Firebase sync
-                OutlinedButton(
-                    onClick = {
-                        errorMessage = null
-                        isLoading = true
-                        onGoogleSignInClicked(
-                            context = context,
-                            credentialManager = credentialManager,
-                            onAuthSuccess = {
-                                isLoading = false
-                                onAuthSuccess()
-                            },
-                            onAuthError = { msg ->
-                                isLoading = false
-                                errorMessage = msg
-                            },
-                            scope = scope,
-                            onAuthCancelled = {
-                                isLoading = false
-                            }
-                        )
-                    },
-                    enabled = !isLoading,
-                    shape = RoundedCornerShape(16.dp),
-                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.3f)),
-                    colors = ButtonDefaults.outlinedButtonColors(
-                        containerColor = Color.White.copy(alpha = 0.08f),
-                        contentColor = Color.White
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp)
-                        .testTag("google_sign_in_button")
-                ) {
-                    if (isLoading) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(20.dp),
-                            color = Color.White,
-                            strokeWidth = 2.dp
-                        )
-                    } else {
-                        Icon(Icons.Default.Login, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(8.dp))
                         Text(
-                            text = "Войти через Google (облако и чат)",
-                            style = MaterialTheme.typography.labelLarge
+                            text = errorMessage.orEmpty(),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (isDark) Color(0xFFFCA5A5) else Color(0xFFB91C1C)
                         )
                     }
                 }
-            }
 
-            // Bottom 3-line Author Signature
-            Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = Color.White.copy(alpha = 0.07f),
-                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.1f))
-            ) {
-                VnutryankaAuthorSignature(
-                    color = Color.White.copy(alpha = 0.78f),
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-                )
-            }
-        }
-    }
-}
+                // 4. Action Block: Google Sign-In (Primary) + Local Offline Mode (Secondary)
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    LiquidGlassPillButton(
+                        text = if (isLoading) "Подключение к Google..." else "Войти через Google",
+                        primary = true,
+                        icon = if (isLoading) null else Icons.AutoMirrored.Rounded.Login,
+                        height = 54.dp,
+                        enabled = !isLoading,
+                        accentColor = LiquidGlassDefaults.SignatureCobalt,
+                        isDark = isDark,
+                        trailing = if (isLoading) {
+                            {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(18.dp),
+                                    color = Color.White,
+                                    strokeWidth = 2.dp
+                                )
+                            }
+                        } else null,
+                        onClick = {
+                            errorMessage = null
+                            isLoading = true
+                            onGoogleSignInClicked(
+                                context = context,
+                                credentialManager = credentialManager,
+                                onAuthSuccess = {
+                                    isLoading = false
+                                    onAuthSuccess()
+                                },
+                                onAuthError = { msg ->
+                                    isLoading = false
+                                    errorMessage = msg
+                                },
+                                scope = scope,
+                                onAuthCancelled = {
+                                    isLoading = false
+                                }
+                            )
+                        },
+                        modifier = Modifier.fillMaxWidth().testTag("google_sign_in_button")
+                    )
 
-@Composable
-private fun FrostedKeypadButton(
-    label: String,
-    tag: String,
-    onClick: () -> Unit
-) {
-    Surface(
-        onClick = onClick,
-        shape = CircleShape,
-        color = Color.White.copy(alpha = 0.11f),
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.16f)),
-        modifier = Modifier.size(66.dp).testTag(tag)
-    ) {
-        Box(contentAlignment = Alignment.Center) {
-            Text(
-                text = label,
-                fontSize = 24.sp,
-                fontWeight = FontWeight.Medium,
-                color = Color.White
-            )
+                    LiquidGlassPillButton(
+                        text = "Продолжить локально (без аккаунта)",
+                        primary = false,
+                        icon = Icons.Rounded.CloudOff,
+                        height = 50.dp,
+                        enabled = !isLoading,
+                        accentColor = LiquidGlassDefaults.SignatureCobalt,
+                        isDark = isDark,
+                        onClick = onContinueLocalOffline,
+                        modifier = Modifier.fillMaxWidth().testTag("continue_local_offline_button")
+                    )
+                }
+
+                Spacer(Modifier.height(4.dp))
+
+                // 5. Exact 2-line Centered Author Signature Footer
+                LiquidGlassSurface(
+                    tier = LiquidGlassTier.SUBTLE,
+                    shape = RoundedCornerShape(16.dp),
+                    isDark = isDark,
+                    accentColor = LiquidGlassDefaults.SignatureCobalt,
+                    modifier = Modifier.fillMaxWidth(),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp)
+                ) {
+                    VnutryankaAuthorSignature(
+                        color = primaryTextColor.copy(alpha = 0.80f)
+                    )
+                }
+            }
         }
     }
 }

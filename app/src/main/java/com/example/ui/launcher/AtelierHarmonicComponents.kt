@@ -103,6 +103,8 @@ import com.example.data.model.parseHexColor
 import com.example.service.CommEventKind
 import com.example.service.SystemCommNotification
 import com.example.system.ActiveMediaState
+import com.example.ui.theme.LiquidGlassSurface
+import com.example.ui.theme.LiquidGlassTier
 import com.example.ui.theme.LocalAtelierColors
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -242,16 +244,16 @@ fun PaletteOfTheDayCard(
     val primaryHex = remember(atelier.primary) { colorToHex(atelier.primary) }
     val accentHex = remember(atelier.accent) { colorToHex(atelier.accent) }
 
-    Surface(
-        shape = RoundedCornerShape(cornerDp.coerceAtLeast(4).dp),
-        color = atelier.surface.copy(alpha = 0.92f),
-        border = BorderStroke(1.dp, atelier.hairline),
+    LiquidGlassSurface(
+        tier = LiquidGlassTier.CARD,
+        shape = RoundedCornerShape(cornerDp.coerceAtLeast(14).dp),
+        accentColor = atelier.accent,
         modifier = modifier
             .fillMaxWidth()
-            .testTag("palette_of_the_day_card")
+            .testTag("palette_of_the_day_card"),
+        contentPadding = PaddingValues(12.dp)
     ) {
         Column(
-            modifier = Modifier.padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Row(
@@ -373,18 +375,19 @@ fun AdaptivePinnedRail(
 ) {
     val atelier = LocalAtelierColors.current
     val shape = resolveComposeIconShape(iconShape)
-    Surface(
-        shape = RoundedCornerShape(18.dp),
-        color = atelier.surface.copy(alpha = 0.92f),
-        border = BorderStroke(1.dp, atelier.hairline),
+    LiquidGlassSurface(
+        tier = LiquidGlassTier.FLOATING,
+        shape = RoundedCornerShape(22.dp),
+        accentColor = atelier.accent,
         modifier = modifier
-            .width(62.dp)
+            .width(64.dp)
             .fillMaxHeight()
             .padding(vertical = 8.dp, horizontal = 4.dp)
-            .testTag("adaptive_pinned_rail")
+            .testTag("adaptive_pinned_rail"),
+        contentPadding = PaddingValues(vertical = 8.dp)
     ) {
         Column(
-            modifier = Modifier.fillMaxSize().padding(vertical = 8.dp),
+            modifier = Modifier.fillMaxSize(),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceBetween
         ) {
@@ -485,17 +488,18 @@ fun WinNotificationCenterFlyout(
     val atelier = LocalAtelierColors.current
     val grouped = remember(events) { events.groupBy { it.kind } }
 
-    Surface(
-        shape = RoundedCornerShape(18.dp),
-        color = atelier.surface.copy(alpha = 0.96f),
-        border = BorderStroke(1.2.dp, atelier.primary.copy(alpha = 0.4f)),
-        shadowElevation = 12.dp,
+    LiquidGlassSurface(
+        tier = LiquidGlassTier.FLOATING,
+        shape = RoundedCornerShape(22.dp),
+        accentColor = atelier.primary,
+        highlighted = true,
         modifier = Modifier
             .widthIn(max = 370.dp)
             .fillMaxWidth()
-            .testTag("win_notification_center_flyout")
+            .testTag("win_notification_center_flyout"),
+        contentPadding = PaddingValues(14.dp)
     ) {
-        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -843,13 +847,15 @@ fun FolderPeekDialog(
     val shape = resolveComposeIconShape(iconShape)
 
     Dialog(onDismissRequest = onDismiss) {
-        Surface(
-            shape = RoundedCornerShape(18.dp),
-            color = atelier.surface.copy(alpha = 0.97f),
-            border = BorderStroke(1.5.dp, folderColor),
-            modifier = Modifier.fillMaxWidth().testTag("folder_peek_dialog")
+        LiquidGlassSurface(
+            tier = LiquidGlassTier.FLOATING,
+            shape = RoundedCornerShape(22.dp),
+            accentColor = folderColor,
+            highlighted = true,
+            modifier = Modifier.fillMaxWidth().testTag("folder_peek_dialog"),
+            contentPadding = PaddingValues(16.dp)
         ) {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
