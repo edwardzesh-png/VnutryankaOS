@@ -321,8 +321,7 @@ class LauncherViewModel(
             _statusBanner.value = "Не удалось запустить приложение"
         } else {
             viewModelScope.launch {
-                val updated = (listOf(packageName) + metroSettings.value.recentAppPackages.filterNot { it == packageName }).take(4)
-                localPrefs.saveRecentAppPackages(updated)
+                localPrefs.recordAppLaunch(packageName)
             }
         }
     }
@@ -819,6 +818,36 @@ class LauncherViewModel(
         viewModelScope.launch {
             localPrefs.saveHarmonicUiConfig(adaptiveRailEnabled = enabled)
             _statusBanner.value = if (enabled) "Адаптивная боковая панель включена" else "Боковая панель переключена в авто-режим"
+        }
+    }
+
+    fun togglePinnedRailApp(packageName: String) {
+        viewModelScope.launch {
+            val current = metroSettings.value.pinnedRailPackages
+            val exists = packageName in current
+            val next = if (exists) current.filterNot { it == packageName }
+            else (current + packageName).distinct().take(12)
+            localPrefs.savePinnedRailPackages(next)
+            _statusBanner.value = if (exists) "Убрано из боковой панели" else "Закреплено в боковой панели"
+        }
+    }
+
+    fun movePinnedRailApp(packageName: String, delta: Int) {
+        viewModelScope.launch {
+            val current = metroSettings.value.pinnedRailPackages.toMutableList()
+            val idx = current.indexOf(packageName)
+            if (idx < 0) return@launch
+            val targetIdx = (idx + delta).coerceIn(0, current.lastIndex)
+            if (targetIdx == idx) return@launch
+            val item = current.removeAt(idx)
+            current.add(targetIdx, item)
+            localPrefs.savePinnedRailPackages(current)
+        }
+    }
+
+    fun setPinnedRailPackages(packages: List<String>) {
+        viewModelScope.launch {
+            localPrefs.savePinnedRailPackages(packages)
         }
     }
 

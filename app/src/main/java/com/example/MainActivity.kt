@@ -417,7 +417,10 @@ private fun AuthenticatedLauncherApp(
                 onSwitchToGoogleSignIn = onSwitchToGoogleSignIn,
                 onNotify = { msg -> launcherViewModel.postBanner(msg) },
                 onAutoGroupCategoryFolders = { launcherViewModel.autoCategorizeAndGroupFolders() },
-                onReassignAppCategory = { app, category -> launcherViewModel.reassignAppCategory(app, category) }
+                onReassignAppCategory = { app, category -> launcherViewModel.reassignAppCategory(app, category) },
+                onTogglePinnedRailApp = { pkg -> launcherViewModel.togglePinnedRailApp(pkg) },
+                onMovePinnedRailApp = { pkg, delta -> launcherViewModel.movePinnedRailApp(pkg, delta) },
+                onSetPinnedRailPackages = { pkgs -> launcherViewModel.setPinnedRailPackages(pkgs) }
             )
 
             StudioDestination.HUB -> CustomizationHubScreen(

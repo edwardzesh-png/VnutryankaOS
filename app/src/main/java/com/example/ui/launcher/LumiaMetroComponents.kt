@@ -193,6 +193,9 @@ fun LumiaStartMosaicPage(
     val rootFolders = remember(folders, nestedFolderIds) {
         folders.filter { it.id !in nestedFolderIds }
     }
+    val appsByPkg = remember(installedApps) {
+        installedApps.associateBy { it.packageName }
+    }
 
     val dynamicEntries = remember(rootFolders, customWidgets, installedApps, metro.tileSizes, profile.minimalMode) {
         buildList {
@@ -348,7 +351,7 @@ fun LumiaStartMosaicPage(
             ) {
                 // Left 2x2 Tile: Customization Hub
                 LumiaStudioActionTile(
-                    title = if (profile.minimalMode) "" else "хаб студии",
+                    title = "хаб студии",
                     subtitle = ThemeCatalog.byId(profile.activeThemeId).name,
                     badge = "СТУДИЯ",
                     icon = Icons.Default.AutoAwesome,
@@ -382,7 +385,7 @@ fun LumiaStartMosaicPage(
                         horizontalArrangement = Arrangement.spacedBy(LUMIA_TILE_GAP)
                     ) {
                         LumiaCompactStudioTile(
-                            title = if (profile.minimalMode) "" else "30 тем",
+                            title = "30 тем",
                             icon = Icons.Default.Palette,
                             tileStyle = tileStyle,
                             cornerRadius = cornerRadius,
@@ -395,7 +398,7 @@ fun LumiaStartMosaicPage(
                             modifier = Modifier.weight(1f).fillMaxHeight().testTag("lumia_tile_themes")
                         )
                         LumiaCompactStudioTile(
-                            title = if (profile.minimalMode) "" else "фоторед.",
+                            title = "фоторед.",
                             icon = Icons.Default.PhotoFilter,
                             tileStyle = tileStyle,
                             cornerRadius = cornerRadius,
@@ -415,7 +418,7 @@ fun LumiaStartMosaicPage(
                         horizontalArrangement = Arrangement.spacedBy(LUMIA_TILE_GAP)
                     ) {
                         LumiaCompactStudioTile(
-                            title = if (profile.minimalMode) "" else "блок-ка",
+                            title = "блок-ка",
                             icon = Icons.Default.Lock,
                             tileStyle = tileStyle,
                             cornerRadius = cornerRadius,
@@ -428,7 +431,7 @@ fun LumiaStartMosaicPage(
                             modifier = Modifier.weight(1f).fillMaxHeight().testTag("lumia_tile_lock")
                         )
                         LumiaCompactStudioTile(
-                            title = if (profile.minimalMode) "" else "облако",
+                            title = "облако",
                             icon = Icons.Default.CloudSync,
                             tileStyle = tileStyle,
                             cornerRadius = cornerRadius,
@@ -483,6 +486,9 @@ fun LumiaStartMosaicPage(
                                 minimalMode = profile.minimalMode,
                                 iconShape = iconShape,
                                 iconScale = metro.iconScale,
+                                iconTintMode = iconTintMode,
+                                appsByPkg = appsByPkg,
+                                iconOverrides = metro.iconOverrides,
                                 isVaultLocked = payload.folder.id in metro.lockedFolderIds,
                                 flipEnabled = metro.liveTileFlipEnabled && !profile.gpuSaverMode && liveTick % 2 == 1,
                                 letterpressEnabled = metro.letterpressEnabled,
@@ -829,29 +835,39 @@ private fun LumiaCompactStudioTile(
             .background(visual.brush)
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
     ) {
-        Box(modifier = Modifier.fillMaxSize().padding(8.dp)) {
+        Column(
+            modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 7.dp),
+            verticalArrangement = Arrangement.SpaceBetween,
+            horizontalAlignment = Alignment.Start
+        ) {
             Box(
                 modifier = Modifier
-                    .align(Alignment.Center)
-                    .size((34f * iconScale).dp)
-                    .clip(resolveComposeIconShape(iconShape)),
+                    .fillMaxWidth()
+                    .weight(1f),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = title,
-                    tint = iconColor,
-                    modifier = Modifier.size((24f * iconScale).dp)
-                )
+                Box(
+                    modifier = Modifier
+                        .size((32f * iconScale).dp)
+                        .clip(resolveComposeIconShape(iconShape)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = title,
+                        tint = iconColor,
+                        modifier = Modifier.size((22f * iconScale).dp)
+                    )
+                }
             }
             if (title.isNotBlank()) {
                 Text(
                     text = title,
                     style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.SemiBold,
                     color = fg,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.align(Alignment.BottomStart)
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }
@@ -868,6 +884,9 @@ private fun LumiaFolderTile(
     minimalMode: Boolean,
     iconShape: IconShapeOption,
     iconScale: Float,
+    iconTintMode: IconTintMode = IconTintMode.ORIGINAL,
+    appsByPkg: Map<String, InstalledApp> = emptyMap(),
+    iconOverrides: Map<String, AppIconOverride> = emptyMap(),
     isVaultLocked: Boolean = false,
     flipEnabled: Boolean = false,
     letterpressEnabled: Boolean = true,
@@ -880,7 +899,11 @@ private fun LumiaFolderTile(
     val visual = resolveMetroTileVisual(tileStyle, accent, isPrimaryAccent = true)
     val fg = visual.foreground
     val nestedCount = folder.childFolderIds().size
+    val folderApps = remember(folder.packageNames, appsByPkg) {
+        folder.appPackageNames().mapNotNull { appsByPkg[it] }
+    }
     val totalCount = folder.appPackageNames().size + nestedCount
+    val composeIconShape = resolveComposeIconShape(iconShape)
 
     LiveFlipTileContainer(
         flipped = flipEnabled && !isVaultLocked,
@@ -907,22 +930,75 @@ private fun LumiaFolderTile(
                             imageVector = Icons.Default.Lock,
                             contentDescription = "Сейф-папка ${folder.name}",
                             tint = fg,
-                            modifier = Modifier.align(Alignment.Center).size((24f * iconScale).dp)
+                            modifier = Modifier
+                                .align(Alignment.Center)
+                                .padding(bottom = 14.dp)
+                                .size((24f * iconScale).dp)
                         )
-                    } else if (size == MetroTileSize.MEDIUM || size == MetroTileSize.WIDE) {
+                    } else if (folderApps.isNotEmpty()) {
+                        val cols = when {
+                            size == MetroTileSize.WIDE || size == MetroTileSize.WIDE_STRIP -> 4
+                            size == MetroTileSize.MEDIUM && folderApps.size > 4 -> 3
+                            else -> 2
+                        }
+                        val rows = if (size == MetroTileSize.WIDE_STRIP) 1 else 2
+                        val maxIcons = cols * rows
+                        val miniSize = when {
+                            size == MetroTileSize.SMALL -> 15.dp
+                            cols >= 3 -> 22.dp
+                            else -> 26.dp
+                        }
+                        val previewApps = folderApps.take(maxIcons)
                         Column(
-                            modifier = Modifier.align(Alignment.TopStart),
+                            modifier = Modifier
+                                .align(Alignment.TopStart)
+                                .padding(end = 26.dp, bottom = 18.dp),
                             verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            repeat(2) {
-                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    repeat(2) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(18.dp)
-                                                .clip(resolveComposeIconShape(iconShape))
-                                                .background(fg.copy(alpha = 0.22f))
-                                        )
+                            for (r in 0 until rows) {
+                                val rowApps = previewApps.drop(r * cols).take(cols)
+                                if (rowApps.isNotEmpty()) {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        rowApps.forEach { app ->
+                                            val ov = iconOverrides[app.packageName]
+                                            val customBmp = remember(ov?.customImagePath) {
+                                                val p = ov?.customImagePath.orEmpty()
+                                                if (p.isNotBlank() && File(p).exists()) {
+                                                    runCatching { BitmapFactory.decodeFile(p)?.asImageBitmap() }.getOrNull()
+                                                } else null
+                                            }
+                                            val bmp = remember(app.packageName, customBmp) {
+                                                customBmp ?: runCatching { app.icon?.toBitmap(64, 64)?.asImageBitmap() }.getOrNull()
+                                            }
+                                            val filter = remember(iconTintMode, accent, customBmp) {
+                                                if (customBmp != null && ov?.tintHex.isNullOrBlank()) null
+                                                else resolveBitmapColorFilter(iconTintMode, accent)
+                                            }
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(miniSize)
+                                                    .clip(composeIconShape)
+                                                    .background(fg.copy(alpha = 0.14f)),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                if (bmp != null) {
+                                                    Image(
+                                                        bitmap = bmp,
+                                                        contentDescription = app.label,
+                                                        colorFilter = filter,
+                                                        contentScale = ContentScale.Crop,
+                                                        modifier = Modifier.fillMaxSize().clip(composeIconShape)
+                                                    )
+                                                } else {
+                                                    Text(
+                                                        text = app.label.take(2).uppercase(),
+                                                        fontSize = if (size == MetroTileSize.SMALL) 7.sp else 9.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = fg
+                                                    )
+                                                }
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -932,25 +1008,36 @@ private fun LumiaFolderTile(
                             imageVector = Icons.Default.Folder,
                             contentDescription = folder.name,
                             tint = fg,
-                            modifier = Modifier.align(Alignment.Center).size((24f * iconScale).dp)
+                            modifier = Modifier
+                                .align(Alignment.Center)
+                                .padding(bottom = 14.dp)
+                                .size((24f * iconScale).dp)
+                        )
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(6.dp),
+                        color = fg.copy(alpha = 0.14f),
+                        modifier = Modifier.align(Alignment.TopEnd)
+                    ) {
+                        Text(
+                            text = if (isVaultLocked) "СЕЙФ" else if (nestedCount > 0) "$totalCount (+${nestedCount})" else "$totalCount",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = fg.copy(alpha = 0.92f),
+                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
                         )
                     }
                     Text(
-                        text = if (isVaultLocked) "СЕЙФ" else if (nestedCount > 0) "$totalCount (${nestedCount}п)" else "$totalCount",
-                        style = if (isVaultLocked) MaterialTheme.typography.labelSmall else MaterialTheme.typography.titleMedium,
-                        color = fg.copy(alpha = 0.85f),
-                        modifier = Modifier.align(Alignment.TopEnd)
+                        text = folder.name,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = fg,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .align(Alignment.BottomStart)
+                            .fillMaxWidth()
                     )
-                    if (!minimalMode) {
-                        Text(
-                            text = folder.name.lowercase(),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = fg,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.align(Alignment.BottomStart)
-                        )
-                    }
                 }
             }
         },
@@ -968,11 +1055,17 @@ private fun LumiaFolderTile(
                     modifier = Modifier.fillMaxSize().padding(10.dp),
                     verticalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text(folder.name, style = MaterialTheme.typography.titleSmall, color = fg, fontWeight = FontWeight.Bold, maxLines = 1)
+                    Text(folder.name, style = MaterialTheme.typography.titleSmall, color = fg, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(
-                        text = if (totalCount == 0) "Пустая папка" else "Внутри: $totalCount эл.",
+                        text = when {
+                            totalCount == 0 -> "Пустая папка"
+                            folderApps.isNotEmpty() -> folderApps.take(3).joinToString(", ") { it.label }
+                            else -> "Внутри: $totalCount эл."
+                        },
                         style = MaterialTheme.typography.labelSmall,
-                        color = fg.copy(alpha = 0.85f)
+                        color = fg.copy(alpha = 0.88f),
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
@@ -1146,13 +1239,13 @@ private fun LumiaAppTile(
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
             .testTag("app_tile_${app.packageName}")
     ) {
-        Box(modifier = Modifier.fillMaxSize().padding(8.dp)) {
+        Box(modifier = Modifier.fillMaxSize().padding(7.dp)) {
             val iconDp = when (size) {
-                MetroTileSize.SMALL -> (36f * iconScale).dp
-                MetroTileSize.WIDE_STRIP -> (38f * iconScale).dp
-                else -> (50f * iconScale).dp
+                MetroTileSize.SMALL -> (31f * iconScale).dp
+                MetroTileSize.WIDE_STRIP -> (36f * iconScale).dp
+                else -> (48f * iconScale).dp
             }
-            val innerDp = (iconDp - paddingDp.dp).coerceAtLeast(22.dp)
+            val innerDp = (iconDp - paddingDp.dp).coerceAtLeast(20.dp)
             val iconBgBrush = when (backingStyle) {
                 IconBackingStyle.NONE -> Brush.linearGradient(listOf(Color.Transparent, Color.Transparent))
                 IconBackingStyle.SOLID_SURFACE -> Brush.linearGradient(listOf(atelier.surface, atelier.surface))
@@ -1160,9 +1253,15 @@ private fun LumiaAppTile(
                 IconBackingStyle.FROSTED_GLASS -> Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.45f), chosenAccent.copy(alpha = 0.2f)))
                 IconBackingStyle.INK_STAMP -> Brush.linearGradient(listOf(atelier.ink, atelier.ink.copy(alpha = 0.85f)))
             }
+            val iconAlignment = when (size) {
+                MetroTileSize.WIDE_STRIP -> Alignment.CenterStart
+                MetroTileSize.SMALL -> Alignment.TopCenter
+                else -> Alignment.Center
+            }
             Box(
                 modifier = Modifier
-                    .align(if (size == MetroTileSize.WIDE_STRIP) Alignment.CenterStart else Alignment.Center)
+                    .align(iconAlignment)
+                    .padding(top = if (size == MetroTileSize.SMALL) 3.dp else 0.dp)
                     .size(iconDp)
                     .then(if (shadowEnabled) Modifier.shadow(3.dp, shape) else Modifier)
                     .clip(shape)
@@ -1207,18 +1306,26 @@ private fun LumiaAppTile(
                 }
             }
 
-            if (!minimalMode && (size != MetroTileSize.SMALL || bitmap == null)) {
-                Text(
-                    text = displayLabel,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = fg,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.align(
-                        if (size == MetroTileSize.WIDE_STRIP) Alignment.CenterEnd else Alignment.BottomStart
-                    )
-                )
-            }
+            Text(
+                text = displayLabel,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Medium,
+                color = fg,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = if (size == MetroTileSize.SMALL) TextAlign.Center else TextAlign.Start,
+                modifier = when (size) {
+                    MetroTileSize.WIDE_STRIP -> Modifier
+                        .align(Alignment.CenterStart)
+                        .padding(start = iconDp + 10.dp, end = if (badgeText.isNotBlank()) 22.dp else 4.dp)
+                    MetroTileSize.SMALL -> Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                    else -> Modifier
+                        .align(Alignment.BottomStart)
+                        .fillMaxWidth()
+                }
+            )
         }
     }
 }

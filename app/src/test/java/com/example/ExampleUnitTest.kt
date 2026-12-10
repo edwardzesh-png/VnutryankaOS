@@ -458,5 +458,33 @@ class ExampleUnitTest {
         assertFalse(defaults.lockOnLaunchEnabled)
         assertFalse(defaults.biometricEnabled)
         assertEquals("1111", defaults.customPinCode)
+        assertTrue(defaults.pinnedRailPackages.isEmpty())
+        assertTrue(defaults.appLaunchCounts.isEmpty())
+    }
+
+    @Test
+    fun quickRailResolverPrioritizesPinnedThenFrequentAndRecent() {
+        val apps = listOf(
+            InstalledApp("Alpha", "pkg.a"),
+            InstalledApp("Beta", "pkg.b"),
+            InstalledApp("Gamma", "pkg.c"),
+            InstalledApp("Delta", "pkg.d"),
+            InstalledApp("Epsilon", "pkg.e"),
+            InstalledApp("Zeta", "pkg.f")
+        )
+        val resolved = com.example.ui.launcher.resolveQuickRailApps(
+            installedApps = apps,
+            pinnedPackages = listOf("pkg.d", "pkg.b"),
+            recentPackages = listOf("pkg.e", "pkg.c", "pkg.b"),
+            launchCounts = mapOf("pkg.f" to 5, "pkg.c" to 2, "pkg.d" to 9),
+            maxItems = 5
+        )
+        // Pinned first in exact saved order (pkg.d, pkg.b),
+        // then frequent by launch count descending (pkg.f:5, pkg.c:2),
+        // then remaining recent (pkg.e)
+        assertEquals(
+            listOf("pkg.d", "pkg.b", "pkg.f", "pkg.c", "pkg.e"),
+            resolved.map { it.packageName }
+        )
     }
 }

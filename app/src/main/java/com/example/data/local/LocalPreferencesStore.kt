@@ -124,7 +124,9 @@ data class LocalCachedSettings(
     val widgetAccentHex: String = "",
     val widgetTransparentBg: Boolean = false,
     val localOfflineMode: Boolean = false,
-    val lockOnLaunchEnabled: Boolean = false
+    val lockOnLaunchEnabled: Boolean = false,
+    val pinnedRailPackages: List<String> = emptyList(),
+    val appLaunchCounts: Map<String, Int> = emptyMap()
 )
 
 class LocalPreferencesStore(private val context: Context) {
@@ -190,6 +192,8 @@ class LocalPreferencesStore(private val context: Context) {
         val WIDGET_TRANSPARENT_BG = booleanPreferencesKey("widget_transparent_bg")
         val LOCAL_OFFLINE_MODE = booleanPreferencesKey("local_offline_mode")
         val LOCK_ON_LAUNCH_ENABLED = booleanPreferencesKey("lock_on_launch_enabled")
+        val PINNED_RAIL_PACKAGES = stringPreferencesKey("pinned_rail_packages")
+        val APP_LAUNCH_COUNTS = stringPreferencesKey("app_launch_counts")
     }
 
     val cachedSettings: Flow<LocalCachedSettings> = context.vnutryankaDataStore.data.map { prefs ->
@@ -254,7 +258,9 @@ class LocalPreferencesStore(private val context: Context) {
             widgetAccentHex = prefs[Keys.WIDGET_ACCENT_HEX].orEmpty(),
             widgetTransparentBg = prefs[Keys.WIDGET_TRANSPARENT_BG] ?: false,
             localOfflineMode = prefs[Keys.LOCAL_OFFLINE_MODE] ?: false,
-            lockOnLaunchEnabled = prefs[Keys.LOCK_ON_LAUNCH_ENABLED] ?: false
+            lockOnLaunchEnabled = prefs[Keys.LOCK_ON_LAUNCH_ENABLED] ?: false,
+            pinnedRailPackages = decodeStringList(prefs[Keys.PINNED_RAIL_PACKAGES].orEmpty()),
+            appLaunchCounts = decodeLaunchCounts(prefs[Keys.APP_LAUNCH_COUNTS].orEmpty())
         )
     }
 
@@ -418,7 +424,31 @@ class LocalPreferencesStore(private val context: Context) {
 
     suspend fun saveRecentAppPackages(packages: List<String>) {
         context.vnutryankaDataStore.edit { prefs ->
-            prefs[Keys.RECENT_APP_PACKAGES] = packages.distinct().take(6).joinToString(",")
+            prefs[Keys.RECENT_APP_PACKAGES] = packages.distinct().take(8).joinToString(",")
+        }
+    }
+
+    suspend fun savePinnedRailPackages(packages: List<String>) {
+        context.vnutryankaDataStore.edit { prefs ->
+            prefs[Keys.PINNED_RAIL_PACKAGES] = packages.map { it.trim() }.filter { it.isNotEmpty() }.distinct().take(12).joinToString(",")
+        }
+    }
+
+    suspend fun recordAppLaunch(packageName: String) {
+        val pkg = packageName.trim()
+        if (pkg.isEmpty()) return
+        context.vnutryankaDataStore.edit { prefs ->
+            val currentRecent = decodeStringList(prefs[Keys.RECENT_APP_PACKAGES].orEmpty())
+            val nextRecent = (listOf(pkg) + currentRecent.filterNot { it == pkg }).take(8)
+            prefs[Keys.RECENT_APP_PACKAGES] = nextRecent.joinToString(",")
+
+            val currentCounts = decodeLaunchCounts(prefs[Keys.APP_LAUNCH_COUNTS].orEmpty()).toMutableMap()
+            currentCounts[pkg] = (currentCounts[pkg] ?: 0) + 1
+            val trimmed = currentCounts.entries
+                .sortedByDescending { it.value }
+                .take(60)
+                .associate { it.key to it.value }
+            prefs[Keys.APP_LAUNCH_COUNTS] = encodeLaunchCounts(trimmed)
         }
     }
 
@@ -655,4 +685,20 @@ class LocalPreferencesStore(private val context: Context) {
 
     private fun decodeIntList(raw: String): List<Int> =
         raw.split(',').mapNotNull { it.trim().toIntOrNull() }.distinct()
+
+    private fun encodeLaunchCounts(map: Map<String, Int>): String =
+        map.entries.joinToString(";") { "${it.key}=${it.value}" }
+
+    private fun decodeLaunchCounts(raw: String): Map<String, Int> {
+        if (raw.isBlank()) return emptyMap()
+        return raw.split(";").mapNotNull { entry ->
+            val idx = entry.indexOf('=')
+            if (idx <= 0) null
+            else {
+                val key = entry.substring(0, idx).trim()
+                val count = entry.substring(idx + 1).trim().toIntOrNull()
+                if (key.isNotEmpty() && count != null && count > 0) key to count else null
+            }
+        }.toMap()
+    }
 }

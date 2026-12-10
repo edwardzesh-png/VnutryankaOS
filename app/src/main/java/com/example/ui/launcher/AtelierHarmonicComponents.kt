@@ -7,10 +7,12 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -40,10 +42,13 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.BookmarkAdd
 import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DeleteSweep
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MusicNote
@@ -360,15 +365,73 @@ fun PaletteOfTheDayCard(
 }
 
 /**
+ * Resolves quick-access rail apps in priority order:
+ * 1) User-pinned apps (in saved order)
+ * 2) Frequently & recently launched apps sorted by launch count descending, then recency
+ * 3) Initial fallback apps if fewer than 4 items exist
+ */
+fun resolveQuickRailApps(
+    installedApps: List<InstalledApp>,
+    pinnedPackages: List<String>,
+    recentPackages: List<String>,
+    launchCounts: Map<String, Int>,
+    maxItems: Int = 8
+): List<InstalledApp> {
+    if (installedApps.isEmpty()) return emptyList()
+    val byPkg = installedApps.associateBy { it.packageName }
+    val seen = LinkedHashSet<String>()
+    val result = mutableListOf<InstalledApp>()
+
+    pinnedPackages.forEach { pkg ->
+        val app = byPkg[pkg]
+        if (app != null && seen.add(pkg)) {
+            result.add(app)
+        }
+    }
+
+    val recentOrder = recentPackages.withIndex().associate { it.value to it.index }
+    val autoFrequentPackages = (launchCounts.keys + recentPackages)
+        .distinct()
+        .filter { it !in seen && byPkg.containsKey(it) }
+        .sortedWith(
+            compareByDescending<String> { launchCounts[it] ?: 0 }
+                .thenBy { recentOrder[it] ?: Int.MAX_VALUE }
+        )
+
+    autoFrequentPackages.forEach { pkg ->
+        if (result.size >= maxItems) return@forEach
+        val app = byPkg[pkg]
+        if (app != null && seen.add(pkg)) {
+            result.add(app)
+        }
+    }
+
+    if (result.size < 4) {
+        installedApps.forEach { app ->
+            if (result.size >= 4 || result.size >= maxItems) return@forEach
+            if (seen.add(app.packageName)) {
+                result.add(app)
+            }
+        }
+    }
+
+    return result.take(maxItems)
+}
+
+/**
  * 5. Adaptive Pinned Dock Rail (wide screens >= 540dp or toggled on)
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun AdaptivePinnedRail(
     railApps: List<InstalledApp>,
     iconShape: IconShapeOption,
     reachabilityEnabled: Boolean,
+    pinnedPackages: Set<String> = emptySet(),
+    appLaunchCounts: Map<String, Int> = emptyMap(),
     onLaunchApp: (String) -> Unit,
     onOpenQuickSearch: () -> Unit,
+    onOpenRailEditor: () -> Unit = {},
     onToggleReachability: () -> Unit,
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier
@@ -389,35 +452,67 @@ fun AdaptivePinnedRail(
         Column(
             modifier = Modifier.fillMaxSize(),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.SpaceBetween
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+            Surface(
+                onClick = onOpenQuickSearch,
+                shape = shape,
+                color = atelier.accent,
+                modifier = Modifier.size(44.dp).testTag("rail_quick_search")
             ) {
-                Surface(
-                    onClick = onOpenQuickSearch,
-                    shape = shape,
-                    color = atelier.accent,
-                    modifier = Modifier.size(42.dp).testTag("rail_quick_search")
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.Default.Search, contentDescription = "Win+S", tint = Color.White, modifier = Modifier.size(20.dp))
-                    }
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(Icons.Default.Search, contentDescription = "Win+S", tint = Color.White, modifier = Modifier.size(20.dp))
                 }
+            }
 
-                HorizontalDivider(modifier = Modifier.width(28.dp), color = atelier.hairline)
+            Surface(
+                onClick = onOpenRailEditor,
+                shape = shape,
+                color = atelier.primary.copy(alpha = 0.16f),
+                border = BorderStroke(1.dp, atelier.primary.copy(alpha = 0.65f)),
+                modifier = Modifier.size(42.dp).testTag("rail_edit_button")
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Default.Add,
+                        contentDescription = "Добавить или изменить быструю панель",
+                        tint = atelier.primary,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
 
-                railApps.take(5).forEach { app ->
+            HorizontalDivider(modifier = Modifier.width(28.dp), color = atelier.hairline)
+
+            LazyColumn(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                contentPadding = PaddingValues(vertical = 2.dp)
+            ) {
+                items(railApps.take(8), key = { it.packageName }) { app ->
                     val bmp = remember(app.packageName) {
                         runCatching { app.icon?.toBitmap(64, 64)?.asImageBitmap() }.getOrNull()
                     }
+                    val isPinned = app.packageName in pinnedPackages
+                    val launchCount = appLaunchCounts[app.packageName] ?: 0
                     Surface(
-                        onClick = { onLaunchApp(app.packageName) },
                         shape = shape,
                         color = atelier.background,
-                        border = BorderStroke(1.dp, atelier.hairline),
-                        modifier = Modifier.size(42.dp).testTag("rail_app_${app.packageName}")
+                        border = BorderStroke(
+                            width = if (isPinned) 1.4.dp else 1.dp,
+                            color = if (isPinned) atelier.accent else atelier.hairline
+                        ),
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(shape)
+                            .combinedClickable(
+                                onClick = { onLaunchApp(app.packageName) },
+                                onLongClick = onOpenRailEditor
+                            )
+                            .testTag("rail_app_${app.packageName}")
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             if (bmp != null) {
@@ -427,7 +522,38 @@ fun AdaptivePinnedRail(
                                     modifier = Modifier.size(30.dp).clip(shape)
                                 )
                             } else {
-                                Icon(Icons.Default.Apps, contentDescription = app.label, tint = atelier.ink, modifier = Modifier.size(20.dp))
+                                Text(
+                                    text = app.label.take(2).uppercase(),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = atelier.ink
+                                )
+                            }
+                            if (isPinned) {
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.BottomEnd)
+                                        .padding(3.dp)
+                                        .size(7.dp)
+                                        .clip(CircleShape)
+                                        .background(atelier.accent)
+                                )
+                            } else if (launchCount >= 2) {
+                                Box(
+                                    modifier = Modifier
+                                        .align(Alignment.BottomEnd)
+                                        .padding(2.dp)
+                                        .clip(RoundedCornerShape(4.dp))
+                                        .background(atelier.primary.copy(alpha = 0.85f))
+                                        .padding(horizontal = 3.dp)
+                                ) {
+                                    Text(
+                                        text = "$launchCount",
+                                        fontSize = 8.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color.White
+                                    )
+                                }
                             }
                         }
                     }
@@ -1004,6 +1130,300 @@ fun ReachabilityHandleBar(
                 Text("Вернуть", style = MaterialTheme.typography.labelSmall, color = Color.White, fontWeight = FontWeight.Bold)
                 Icon(Icons.Default.KeyboardArrowUp, contentDescription = "Вернуть экран", tint = Color.White)
             }
+        }
+    }
+}
+
+/**
+ * 11. Quick-Access Left Rail Editor Dialog
+ */
+@Composable
+fun RailQuickEditorDialog(
+    installedApps: List<InstalledApp>,
+    pinnedPackages: List<String>,
+    recentPackages: List<String>,
+    launchCounts: Map<String, Int>,
+    iconShape: IconShapeOption,
+    onTogglePinApp: (String) -> Unit,
+    onMovePinApp: (String, Int) -> Unit,
+    onClearPinned: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val atelier = LocalAtelierColors.current
+    val shape = resolveComposeIconShape(iconShape)
+    var query by remember { mutableStateOf("") }
+    val appsByPkg = remember(installedApps) { installedApps.associateBy { it.packageName } }
+    val pinnedApps = remember(pinnedPackages, appsByPkg) {
+        pinnedPackages.mapNotNull { appsByPkg[it] }
+    }
+    val pinnedSet = remember(pinnedPackages) { pinnedPackages.toSet() }
+
+    val frequentApps = remember(installedApps, recentPackages, launchCounts, pinnedSet, query) {
+        val recentOrder = recentPackages.withIndex().associate { it.value to it.index }
+        (launchCounts.keys + recentPackages)
+            .distinct()
+            .mapNotNull { appsByPkg[it] }
+            .filter { query.isBlank() || it.label.contains(query, ignoreCase = true) }
+            .sortedWith(
+                compareByDescending<InstalledApp> { launchCounts[it.packageName] ?: 0 }
+                    .thenBy { recentOrder[it.packageName] ?: Int.MAX_VALUE }
+            )
+            .take(10)
+    }
+
+    val filteredAllApps = remember(installedApps, query) {
+        installedApps
+            .filter { query.isBlank() || it.label.contains(query, ignoreCase = true) }
+            .sortedBy { it.label.lowercase() }
+    }
+
+    Dialog(onDismissRequest = onDismiss) {
+        LiquidGlassSurface(
+            tier = LiquidGlassTier.FLOATING,
+            shape = RoundedCornerShape(24.dp),
+            accentColor = atelier.accent,
+            highlighted = true,
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = 600.dp)
+                .testTag("rail_quick_editor_dialog"),
+            contentPadding = PaddingValues(16.dp)
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Левая панель быстрого доступа",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = atelier.ink
+                        )
+                        Text(
+                            text = "Частые появляются сами · можно закрепить свои",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = atelier.ink.copy(alpha = 0.68f)
+                        )
+                    }
+                    IconButton(onClick = onDismiss) {
+                        Icon(Icons.Default.Close, contentDescription = "Закрыть", tint = atelier.ink)
+                    }
+                }
+
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    placeholder = { Text("Поиск приложения для добавления...") },
+                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                    singleLine = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("rail_editor_search")
+                )
+
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f, fill = false),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    if (pinnedApps.isNotEmpty() && query.isBlank()) {
+                        item {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "ЗАКРЕПЛЕНО (${pinnedApps.size})",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = atelier.accent
+                                )
+                                TextButton(onClick = onClearPinned) {
+                                    Text("Сбросить")
+                                }
+                            }
+                        }
+                        items(pinnedApps, key = { "pinned_${it.packageName}" }) { app ->
+                            val bmp = remember(app.packageName) {
+                                runCatching { app.icon?.toBitmap(64, 64)?.asImageBitmap() }.getOrNull()
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = atelier.accent.copy(alpha = 0.1f),
+                                border = BorderStroke(1.dp, atelier.accent.copy(alpha = 0.35f)),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Box(
+                                        modifier = Modifier.size(30.dp).clip(shape),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        if (bmp != null) {
+                                            Image(bmp, contentDescription = app.label, modifier = Modifier.fillMaxSize())
+                                        } else {
+                                            Icon(Icons.Default.Apps, contentDescription = app.label, tint = atelier.ink)
+                                        }
+                                    }
+                                    Spacer(Modifier.width(10.dp))
+                                    Text(
+                                        text = app.label,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = atelier.ink,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    IconButton(
+                                        onClick = { onMovePinApp(app.packageName, -1) },
+                                        modifier = Modifier.size(34.dp)
+                                    ) {
+                                        Icon(Icons.Default.KeyboardArrowUp, contentDescription = "Вверх", tint = atelier.ink)
+                                    }
+                                    IconButton(
+                                        onClick = { onMovePinApp(app.packageName, 1) },
+                                        modifier = Modifier.size(34.dp)
+                                    ) {
+                                        Icon(Icons.Default.KeyboardArrowDown, contentDescription = "Вниз", tint = atelier.ink)
+                                    }
+                                    IconButton(
+                                        onClick = { onTogglePinApp(app.packageName) },
+                                        modifier = Modifier.size(34.dp)
+                                    ) {
+                                        Icon(Icons.Default.Close, contentDescription = "Убрать", tint = atelier.secondaryAccent)
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    if (frequentApps.isNotEmpty()) {
+                        item {
+                            Text(
+                                text = "ЧАСТЫЕ И НЕДАВНИЕ (АВТО)",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = atelier.primary,
+                                modifier = Modifier.padding(top = 4.dp)
+                            )
+                        }
+                        items(frequentApps, key = { "freq_${it.packageName}" }) { app ->
+                            val isPinned = app.packageName in pinnedSet
+                            val count = launchCounts[app.packageName] ?: 0
+                            RailEditorAppRow(
+                                app = app,
+                                iconShape = shape,
+                                isPinned = isPinned,
+                                badge = if (count > 0) "×$count" else "Недавно",
+                                onToggle = { onTogglePinApp(app.packageName) }
+                            )
+                        }
+                    }
+
+                    item {
+                        Text(
+                            text = "ВСЕ ПРИЛОЖЕНИЯ (${filteredAllApps.size})",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = atelier.ink.copy(alpha = 0.65f),
+                            modifier = Modifier.padding(top = 4.dp)
+                        )
+                    }
+                    items(filteredAllApps, key = { "all_${it.packageName}" }) { app ->
+                        val isPinned = app.packageName in pinnedSet
+                        RailEditorAppRow(
+                            app = app,
+                            iconShape = shape,
+                            isPinned = isPinned,
+                            badge = null,
+                            onToggle = { onTogglePinApp(app.packageName) }
+                        )
+                    }
+                }
+
+                Button(
+                    onClick = onDismiss,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Готово")
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RailEditorAppRow(
+    app: InstalledApp,
+    iconShape: androidx.compose.ui.graphics.Shape,
+    isPinned: Boolean,
+    badge: String?,
+    onToggle: () -> Unit
+) {
+    val atelier = LocalAtelierColors.current
+    val bmp = remember(app.packageName) {
+        runCatching { app.icon?.toBitmap(64, 64)?.asImageBitmap() }.getOrNull()
+    }
+    Surface(
+        onClick = onToggle,
+        shape = RoundedCornerShape(12.dp),
+        color = if (isPinned) atelier.accent.copy(alpha = 0.1f) else atelier.surface.copy(alpha = 0.6f),
+        border = BorderStroke(1.dp, if (isPinned) atelier.accent else atelier.hairline),
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("rail_editor_row_${app.packageName}")
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier.size(30.dp).clip(iconShape),
+                contentAlignment = Alignment.Center
+            ) {
+                if (bmp != null) {
+                    Image(bmp, contentDescription = app.label, modifier = Modifier.fillMaxSize())
+                } else {
+                    Icon(Icons.Default.Apps, contentDescription = app.label, tint = atelier.ink)
+                }
+            }
+            Spacer(Modifier.width(10.dp))
+            Text(
+                text = app.label,
+                style = MaterialTheme.typography.bodySmall,
+                color = atelier.ink,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+            if (!badge.isNullOrBlank()) {
+                Surface(
+                    shape = RoundedCornerShape(6.dp),
+                    color = atelier.primary.copy(alpha = 0.14f)
+                ) {
+                    Text(
+                        text = badge,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = atelier.primary,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                    )
+                }
+                Spacer(Modifier.width(6.dp))
+            }
+            Icon(
+                imageVector = if (isPinned) Icons.Default.Check else Icons.Default.Add,
+                contentDescription = if (isPinned) "Закреплено" else "Добавить в колонку",
+                tint = if (isPinned) atelier.accent else atelier.ink.copy(alpha = 0.72f),
+                modifier = Modifier.size(20.dp)
+            )
         }
     }
 }

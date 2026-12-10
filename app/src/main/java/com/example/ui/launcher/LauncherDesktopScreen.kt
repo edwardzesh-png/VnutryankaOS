@@ -218,7 +218,10 @@ fun LauncherDesktopScreen(
     onSwitchToGoogleSignIn: () -> Unit,
     onNotify: (String) -> Unit = {},
     onAutoGroupCategoryFolders: () -> Unit = {},
-    onReassignAppCategory: (InstalledApp, AppCategory) -> Unit = { _, _ -> }
+    onReassignAppCategory: (InstalledApp, AppCategory) -> Unit = { _, _ -> },
+    onTogglePinnedRailApp: (String) -> Unit = {},
+    onMovePinnedRailApp: (String, Int) -> Unit = { _, _ -> },
+    onSetPinnedRailPackages: (List<String>) -> Unit = {}
 ) {
     val atelier = LocalAtelierColors.current
     val context = LocalContext.current
@@ -250,6 +253,7 @@ fun LauncherDesktopScreen(
     var showShareApkDialog by remember { mutableStateOf(false) }
     var showWidgetQuickDialog by remember { mutableStateOf(false) }
     var editingWidget by remember { mutableStateOf<CustomWidget?>(null) }
+    var showRailEditor by remember { mutableStateOf(false) }
 
     val monetResult = remember(customWallpaperPath, profile.wallpaperStyle) {
         val file = customWallpaperPath?.let { File(it) }
@@ -265,9 +269,14 @@ fun LauncherDesktopScreen(
         targetValue = if (metro.reachabilityEnabled) 170.dp else 0.dp,
         label = "reachability_shift"
     )
-    val railApps = remember(metro.recentAppPackages, installedApps) {
-        val recent = metro.recentAppPackages.mapNotNull { pkg -> installedApps.firstOrNull { it.packageName == pkg } }
-        (recent + installedApps.filter { app -> recent.none { it.packageName == app.packageName } }).take(5)
+    val railApps = remember(installedApps, metro.pinnedRailPackages, metro.recentAppPackages, metro.appLaunchCounts) {
+        resolveQuickRailApps(
+            installedApps = installedApps,
+            pinnedPackages = metro.pinnedRailPackages,
+            recentPackages = metro.recentAppPackages,
+            launchCounts = metro.appLaunchCounts,
+            maxItems = 8
+        )
     }
 
     fun openFolderWithVaultCheck(folder: LauncherFolder) {
@@ -293,7 +302,8 @@ fun LauncherDesktopScreen(
 
     BackHandler(
         enabled = !showLockOverlay && (
-            pendingVaultFolder != null ||
+            showRailEditor ||
+                pendingVaultFolder != null ||
                 peekFolderTarget != null ||
                 showStampEditor ||
                 showQuickCommand ||
@@ -306,6 +316,7 @@ fun LauncherDesktopScreen(
             )
     ) {
         when {
+            showRailEditor -> showRailEditor = false
             pendingVaultFolder != null -> pendingVaultFolder = null
             peekFolderTarget != null -> peekFolderTarget = null
             showStampEditor -> showStampEditor = false
@@ -421,6 +432,8 @@ fun LauncherDesktopScreen(
                         railApps = railApps,
                         iconShape = iconShape,
                         reachabilityEnabled = metro.reachabilityEnabled,
+                        pinnedPackages = metro.pinnedRailPackages.toSet(),
+                        appLaunchCounts = metro.appLaunchCounts,
                         onLaunchApp = { pkg ->
                             feedback.tap()
                             onLaunchApp(pkg)
@@ -428,6 +441,10 @@ fun LauncherDesktopScreen(
                         onOpenQuickSearch = {
                             feedback.tap()
                             showQuickCommand = true
+                        },
+                        onOpenRailEditor = {
+                            feedback.tap()
+                            showRailEditor = true
                         },
                         onToggleReachability = {
                             feedback.tap()
@@ -1230,6 +1247,20 @@ fun LauncherDesktopScreen(
         )
     }
 
+    if (showRailEditor) {
+        RailQuickEditorDialog(
+            installedApps = installedApps,
+            pinnedPackages = metro.pinnedRailPackages,
+            recentPackages = metro.recentAppPackages,
+            launchCounts = metro.appLaunchCounts,
+            iconShape = iconShape,
+            onTogglePinApp = onTogglePinnedRailApp,
+            onMovePinApp = onMovePinnedRailApp,
+            onClearPinned = { onSetPinnedRailPackages(emptyList()) },
+            onDismiss = { showRailEditor = false }
+        )
+    }
+
     if (showLockOverlay) {
         ActiveWorkshopLockOverlay(
             profile = profile,
@@ -1561,15 +1592,20 @@ private fun DesktopPageContent(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    val appsByPkg = remember(installedApps) { installedApps.associateBy { it.packageName } }
+                    val tileShape = resolveComposeIconShape(iconShape)
                     folders.forEach { folder ->
                         val isVault = folder.id in metro.lockedFolderIds
+                        val folderPreviewApps = remember(folder.packageNames, appsByPkg) {
+                            folder.appPackageNames().mapNotNull { appsByPkg[it] }.take(4)
+                        }
                         Surface(
-                            shape = resolveComposeIconShape(iconShape),
+                            shape = tileShape,
                             color = atelier.surface.copy(alpha = 0.92f),
-                            border = if (profile.minimalMode) null else BorderStroke(1.2.dp, parseHexColor(folder.colorHex)),
+                            border = BorderStroke(1.2.dp, parseHexColor(folder.colorHex)),
                             modifier = Modifier
-                                .size(64.dp)
-                                .clip(resolveComposeIconShape(iconShape))
+                                .size(72.dp)
+                                .clip(tileShape)
                                 .combinedClickable(
                                     onClick = { onOpenFolder(folder) },
                                     onLongClick = { onPeekFolder(folder) }
@@ -1579,23 +1615,69 @@ private fun DesktopPageContent(
                             Column(
                                 modifier = Modifier.fillMaxSize().padding(6.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.Center
+                                verticalArrangement = Arrangement.SpaceBetween
                             ) {
-                                Icon(
-                                    imageVector = if (isVault) Icons.Default.Lock else Icons.Default.Folder,
-                                    contentDescription = folder.name,
-                                    tint = parseHexColor(folder.colorHex),
-                                    modifier = Modifier.size(24.dp)
-                                )
-                                if (!profile.minimalMode) {
-                                    Text(
-                                        text = folder.name,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = atelier.ink,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
+                                Box(
+                                    modifier = Modifier.weight(1f),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    if (isVault) {
+                                        Icon(
+                                            imageVector = Icons.Default.Lock,
+                                            contentDescription = folder.name,
+                                            tint = parseHexColor(folder.colorHex),
+                                            modifier = Modifier.size(22.dp)
+                                        )
+                                    } else if (folderPreviewApps.isNotEmpty()) {
+                                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                            for (r in 0..1) {
+                                                val rowApps = folderPreviewApps.drop(r * 2).take(2)
+                                                if (rowApps.isNotEmpty()) {
+                                                    Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                                        rowApps.forEach { app ->
+                                                            val bmp = remember(app.packageName) {
+                                                                runCatching { app.icon?.toBitmap(48, 48)?.asImageBitmap() }.getOrNull()
+                                                            }
+                                                            Box(
+                                                                modifier = Modifier.size(16.dp).clip(tileShape),
+                                                                contentAlignment = Alignment.Center
+                                                            ) {
+                                                                if (bmp != null) {
+                                                                    Image(
+                                                                        bitmap = bmp,
+                                                                        contentDescription = app.label,
+                                                                        modifier = Modifier.fillMaxSize()
+                                                                    )
+                                                                } else {
+                                                                    Text(
+                                                                        text = app.label.take(1).uppercase(),
+                                                                        fontSize = 8.sp,
+                                                                        color = atelier.ink
+                                                                    )
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    } else {
+                                        Icon(
+                                            imageVector = Icons.Default.Folder,
+                                            contentDescription = folder.name,
+                                            tint = parseHexColor(folder.colorHex),
+                                            modifier = Modifier.size(22.dp)
+                                        )
+                                    }
                                 }
+                                Text(
+                                    text = folder.name,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Medium,
+                                    color = atelier.ink,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             }
                         }
                     }
@@ -1943,17 +2025,15 @@ fun LauncherAppTile(
                 }
             }
         }
-        if (!minimalMode) {
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = displayLabel,
-                style = MaterialTheme.typography.labelSmall,
-                color = atelier.ink,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.Center
-            )
-        }
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = displayLabel,
+            style = MaterialTheme.typography.labelSmall,
+            color = atelier.ink,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center
+        )
     }
 }
 
