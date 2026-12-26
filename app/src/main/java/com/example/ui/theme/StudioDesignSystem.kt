@@ -59,6 +59,17 @@ enum class StudioStyleId(
         elevationDp = 2,
         recommendedDark = false,
         defaultPaletteId = "pale_mint"
+    ),
+    WINDOWS_11_ACRYLIC(
+        title = "Windows 11 Acrylic",
+        tag = "Acrylic",
+        description = "Акриловое размытие, полупрозрачные панели Fluent/Mica, тонкие световые рамки 1dp и фирменный акцент Win 11.",
+        cardRadiusDp = 12,
+        chipRadiusDp = 8,
+        borderWidthDp = 1f,
+        elevationDp = 4,
+        recommendedDark = true,
+        defaultPaletteId = "win11_acrylic"
     );
 
     companion object {
@@ -161,6 +172,12 @@ object StudioDesignCatalog {
             secondary = "#F97316", secondaryContainer = "#FFEDD5", onSecondaryContainer = "#7C2D12", tertiary = "#10B981",
             background = "#F4FAF6", onBackground = "#132A20", surface = "#FFFFFF", onSurface = "#132A20",
             surfaceVariant = "#E7F7EE", onSurfaceVariant = "#2D5745", outline = "#10B981"
+        ),
+        StudioStyleId.WINDOWS_11_ACRYLIC to StudioColorSchemeHex(
+            primary = "#0067C0", onPrimary = "#FFFFFF", primaryContainer = "#E5F1FA", onPrimaryContainer = "#003E73",
+            secondary = "#0078D4", secondaryContainer = "#DCEBFB", onSecondaryContainer = "#003566", tertiary = "#60CDFF",
+            background = "#EEF3FA", onBackground = "#1A1F29", surface = "#FFFFFF", onSurface = "#1A1F29",
+            surfaceVariant = "#E4ECF7", onSurfaceVariant = "#4E5B6E", outline = "#C5D0E0"
         )
     )
 
@@ -188,6 +205,12 @@ object StudioDesignCatalog {
             secondary = "#FDBA74", secondaryContainer = "#3D2E28", onSecondaryContainer = "#FFEDD5", tertiary = "#5EEAD4",
             background = "#1E2422", onBackground = "#E8F0EC", surface = "#272F2C", onSurface = "#E8F0EC",
             surfaceVariant = "#323D39", onSurfaceVariant = "#A5B8B0", outline = "#10B981"
+        ),
+        StudioStyleId.WINDOWS_11_ACRYLIC to StudioColorSchemeHex(
+            primary = "#60CDFF", onPrimary = "#062033", primaryContainer = "#1B334B", onPrimaryContainer = "#CBEBFF",
+            secondary = "#4CC2FF", secondaryContainer = "#1E2E40", onSecondaryContainer = "#C6ECFF", tertiary = "#8A9BFF",
+            background = "#161B24", onBackground = "#F3F6FA", surface = "#202733", onSurface = "#F3F6FA",
+            surfaceVariant = "#2B3444", onSurfaceVariant = "#A6B2C3", outline = "#3F4B5E"
         )
     )
 
@@ -207,7 +230,8 @@ object StudioDesignCatalog {
         StudioChromePalette("dusty_mauve", "Пыльный мокко", "#F3E5F5", "#5C5470", "#DBD8E3", "#5C5470", "#352F44", "#DBD8E3", "#F9F7FA", "#F2EFF5", "#5C5470", "#DBD8E3", "#B9B4C7", "#8F8A9E", "#232226", "#2B2A2F"),
         StudioChromePalette("plum_lilac", "Слива и сирень", "#F3E8FD", "#7B1FA2", "#CE93D8", "#7B1FA2", "#8E24AA", "#CE93D8", "#F9F5FC", "#F3E5F5", "#7B1FA2", "#CE93D8", "#BA68C8", "#AB47BC", "#242126", "#2D2930"),
         StudioChromePalette("royal_violet", "Королевский фиолетовый", "#EDE7F6", "#512DA8", "#B39DDB", "#512DA8", "#5E35B1", "#B39DDB", "#F8F6FB", "#EDE7F6", "#512DA8", "#B39DDB", "#9575CD", "#7E57C2", "#232127", "#2B2931"),
-        StudioChromePalette("custom_accent", "Студийный авторский", "#D0E7DF", "#10B981", "#FDBA74", "#059669", "#F97316", "#34D399", "#F4FAF6", "#E7F7EE", "#10B981", "#34D399", "#FDBA74", "#6EE7B7", "#1E2422", "#272F2C", "#323D39")
+        StudioChromePalette("custom_accent", "Студийный авторский", "#D0E7DF", "#10B981", "#FDBA74", "#059669", "#F97316", "#34D399", "#F4FAF6", "#E7F7EE", "#10B981", "#34D399", "#FDBA74", "#6EE7B7", "#1E2422", "#272F2C", "#323D39"),
+        StudioChromePalette("win11_acrylic", "Windows 11 Acrylic", "#D6ECFF", "#0067C0", "#60CDFF", "#0067C0", "#0078D4", "#60CDFF", "#EEF3FA", "#E4ECF7", "#0078D4", "#60CDFF", "#4CC2FF", "#8A9BFF", "#161B24", "#202733", "#2B3444")
     )
 
     fun paletteById(id: String?): StudioChromePalette? {

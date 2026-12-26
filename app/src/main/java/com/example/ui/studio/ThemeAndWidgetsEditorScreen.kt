@@ -492,6 +492,11 @@ fun ThemeAndWidgetsEditorScreen(
                                         DesignDirection.MINIMALIST -> Triple("#0F172A", "#64748B", "#F8FAFC")
                                         DesignDirection.BRUTALIST -> Triple("#DC2626", "#F59E0B", "#18181B")
                                         DesignDirection.PASTEL -> Triple("#10B981", "#F97316", "#F0FDF4")
+                                        DesignDirection.WINDOWS_11_ACRYLIC -> if (darkMode) {
+                                            Triple("#60CDFF", "#4CC2FF", "#161B24")
+                                        } else {
+                                            Triple("#0067C0", "#0078D4", "#EEF3FA")
+                                        }
                                     }
                                     primaryHex = def.first
                                     accentHex = def.second
@@ -1259,21 +1264,25 @@ private fun ColorsEditorSection(
 
             // Quick Studio Presets
             Text("Готовые дизайн-направления 2.0:", style = MaterialTheme.typography.labelSmall, color = inkColor, fontWeight = FontWeight.Bold)
-            Row(
+            val studioPresets = listOf(
+                "Obsidian" to StudioStyleId.OBSIDIAN_NEON,
+                "Minimal" to StudioStyleId.MINIMALIST,
+                "Brutalist" to StudioStyleId.BRUTALIST,
+                "Pastel" to StudioStyleId.PASTEL,
+                "Win 11 Acrylic" to StudioStyleId.WINDOWS_11_ACRYLIC
+            )
+            LazyRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                listOf(
-                    "Obsidian" to StudioStyleId.OBSIDIAN_NEON,
-                    "Minimal" to StudioStyleId.MINIMALIST,
-                    "Brutalist" to StudioStyleId.BRUTALIST,
-                    "Pastel" to StudioStyleId.PASTEL
-                ).forEach { (label, dir) ->
+                items(studioPresets) { (label, dir) ->
                     OutlinedButton(
                         onClick = { onSelectStudioPreset(dir) },
-                        shape = RoundedCornerShape(8.dp),
-                        modifier = Modifier.weight(1f).height(36.dp),
-                        contentPadding = PaddingValues(horizontal = 4.dp)
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("preset_studio_${dir.name}"),
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
                     ) {
                         Text(label, style = MaterialTheme.typography.labelSmall, maxLines = 1)
                     }

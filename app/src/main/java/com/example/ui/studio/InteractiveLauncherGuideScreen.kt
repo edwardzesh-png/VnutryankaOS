@@ -114,7 +114,7 @@ fun InteractiveLauncherGuideScreen(
     val cornerDp = designConfig.cardRadiusDp.coerceAtLeast(metro.tileCornerDp).coerceAtLeast(4)
     val chapters = remember {
         listOf(
-            "1. Навигация и 4 стиля",
+            "1. Навигация и 5 стилей",
             "2. Плитки и 3 макета",
             "3. Редактор темы и виджетов",
             "4. Авто-папки и вложенность",
@@ -289,7 +289,7 @@ private fun GuideDesignSystemAndNavigationChapter(
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Адаптивная навигация и 4 дизайн-системы", style = MaterialTheme.typography.titleLarge, color = atelier.ink)
+        Text("Адаптивная навигация и 5 дизайн-систем", style = MaterialTheme.typography.titleLarge, color = atelier.ink)
         Text(
             "Во всём приложении работает единый каркас навигации: нижняя панель (NavigationBar) на смартфоне и боковой рельс (NavigationRail) на широких экранах с 5 разделами: Стол, Хаб, Темы, Облако и Параметры.",
             style = MaterialTheme.typography.bodyMedium,
@@ -306,7 +306,7 @@ private fun GuideDesignSystemAndNavigationChapter(
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Icon(Icons.Default.ViewSidebar, contentDescription = null, tint = atelier.accent)
                     Text(
-                        "Попробуйте 4 направления DesignSystem:",
+                        "Попробуйте 5 направлений DesignSystem:",
                         style = MaterialTheme.typography.titleSmall,
                         color = atelier.ink,
                         fontWeight = FontWeight.Bold

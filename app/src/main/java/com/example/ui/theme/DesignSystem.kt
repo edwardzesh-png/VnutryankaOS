@@ -81,6 +81,18 @@ enum class DesignDirection(
         elevationDp = 2,
         defaultDark = false,
         defaultChromePaletteId = "pale_mint"
+    ),
+    WINDOWS_11_ACRYLIC(
+        id = "windows_11_acrylic",
+        title = "Windows 11 Acrylic",
+        badge = "Acrylic",
+        description = "Акриловое размытие, полупрозрачные панели Fluent/Mica, тонкие рамки 1dp и фирменный голубой акцент.",
+        cardRadiusDp = 12,
+        chipRadiusDp = 8,
+        borderWidthDp = 1f,
+        elevationDp = 4,
+        defaultDark = true,
+        defaultChromePaletteId = "win11_acrylic"
     );
 
     fun toStudioStyleId(): StudioStyleId = when (this) {
@@ -88,6 +100,7 @@ enum class DesignDirection(
         MINIMALIST -> StudioStyleId.MINIMALIST
         BRUTALIST -> StudioStyleId.BRUTALIST
         PASTEL -> StudioStyleId.PASTEL
+        WINDOWS_11_ACRYLIC -> StudioStyleId.WINDOWS_11_ACRYLIC
     }
 
     companion object {
@@ -96,6 +109,7 @@ enum class DesignDirection(
             StudioStyleId.MINIMALIST -> MINIMALIST
             StudioStyleId.BRUTALIST -> BRUTALIST
             StudioStyleId.PASTEL -> PASTEL
+            StudioStyleId.WINDOWS_11_ACRYLIC -> WINDOWS_11_ACRYLIC
             null -> OBSIDIAN_NEON
         }
 
@@ -394,6 +408,46 @@ object DesignSystem {
         outline = Color(0xFF10B981)
     )
 
+    val LightWindows11AcrylicScheme = ColorScheme(
+        primary = Color(0xFF0067C0),
+        onPrimary = Color.White,
+        primaryContainer = Color(0xFFE5F1FA),
+        onPrimaryContainer = Color(0xFF003E73),
+        secondary = Color(0xFF0078D4),
+        onSecondary = Color.White,
+        secondaryContainer = Color(0xFFDCEBFB),
+        onSecondaryContainer = Color(0xFF003566),
+        tertiary = Color(0xFF60CDFF),
+        onTertiary = Color(0xFF062033),
+        background = Color(0xFFEEF3FA),
+        onBackground = Color(0xFF1A1F29),
+        surface = Color(0xFFFFFFFF),
+        onSurface = Color(0xFF1A1F29),
+        surfaceVariant = Color(0xFFE4ECF7),
+        onSurfaceVariant = Color(0xFF4E5B6E),
+        outline = Color(0xFFC5D0E0)
+    )
+
+    val DarkWindows11AcrylicScheme = ColorScheme(
+        primary = Color(0xFF60CDFF),
+        onPrimary = Color(0xFF062033),
+        primaryContainer = Color(0xFF1B334B),
+        onPrimaryContainer = Color(0xFFCBEBFF),
+        secondary = Color(0xFF4CC2FF),
+        onSecondary = Color(0xFF062033),
+        secondaryContainer = Color(0xFF1E2E40),
+        onSecondaryContainer = Color(0xFFC6ECFF),
+        tertiary = Color(0xFF8A9BFF),
+        onTertiary = Color(0xFF141838),
+        background = Color(0xFF161B24),
+        onBackground = Color(0xFFF3F6FA),
+        surface = Color(0xFF202733),
+        onSurface = Color(0xFFF3F6FA),
+        surfaceVariant = Color(0xFF2B3444),
+        onSurfaceVariant = Color(0xFFA6B2C3),
+        outline = Color(0xFF3F4B5E)
+    )
+
     fun colorSchemeFor(
         direction: DesignDirection,
         isDark: Boolean,
@@ -431,6 +485,7 @@ object DesignSystem {
             DesignDirection.MINIMALIST -> if (isDark) DarkMinimalistScheme else LightMinimalistScheme
             DesignDirection.BRUTALIST -> if (isDark) DarkBrutalistScheme else LightBrutalistScheme
             DesignDirection.PASTEL -> if (isDark) DarkPastelScheme else LightPastelScheme
+            DesignDirection.WINDOWS_11_ACRYLIC -> if (isDark) DarkWindows11AcrylicScheme else LightWindows11AcrylicScheme
         }
     }
 
@@ -446,6 +501,7 @@ object DesignSystem {
                 DesignDirection.MINIMALIST -> GoogleFontFamilies.PlayfairDisplay
                 DesignDirection.BRUTALIST -> GoogleFontFamilies.SpaceGrotesk
                 DesignDirection.PASTEL -> GoogleFontFamilies.PlusJakartaSans
+                DesignDirection.WINDOWS_11_ACRYLIC -> GoogleFontFamilies.PlusJakartaSans
             }
         }
         val bodyFamily = when {
@@ -458,6 +514,7 @@ object DesignSystem {
             DesignDirection.BRUTALIST -> (-0.8).sp
             DesignDirection.MINIMALIST -> (-0.2).sp
             DesignDirection.PASTEL -> (-0.3).sp
+            DesignDirection.WINDOWS_11_ACRYLIC -> (-0.25).sp
             DesignDirection.OBSIDIAN_NEON -> (-0.5).sp
         }
         val labelTracking = when (direction) {

@@ -1387,12 +1387,22 @@ class LauncherViewModel(
         pushUndoSnapshot("Дизайн 2.0: ${styleId.title}")
         viewModelScope.launch {
             val useDark = darkModeOverride ?: styleId.recommendedDark
-            val effectivePaletteId = paletteId ?: metroSettings.value.studioChromePaletteId
+            val effectivePaletteId = paletteId ?: if (styleId == StudioStyleId.WINDOWS_11_ACRYLIC) {
+                styleId.defaultPaletteId
+            } else {
+                metroSettings.value.studioChromePaletteId
+            }
+            val effectiveTileStyle = if (styleId == StudioStyleId.WINDOWS_11_ACRYLIC) {
+                com.example.data.model.MetroTileStyle.FROSTED_GLASS.name
+            } else {
+                null
+            }
             localPrefs.saveStudioDesignConfig(
                 studioStyleId = styleId.name,
                 studioChromePaletteId = effectivePaletteId
             )
             localPrefs.saveMetroConfig(
+                tileStyle = effectiveTileStyle,
                 tileCornerDp = styleId.cardRadiusDp,
                 customPrimaryHex = "",
                 customAccentHex = "",
@@ -1406,7 +1416,7 @@ class LauncherViewModel(
             } else {
                 repository.updateProfileFields(mapOf("darkMode" to useDark))
             }
-            _statusBanner.value = "Применён стиль 2.0 «${styleId.title}»"
+            _statusBanner.value = "Применён стиль «${styleId.title}»"
         }
     }
 

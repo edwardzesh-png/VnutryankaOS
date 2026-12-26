@@ -6,6 +6,12 @@ import android.content.Context
 import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -98,6 +104,8 @@ import com.example.ui.theme.LiquidGlassSurface
 import com.example.ui.theme.LiquidGlassTier
 import com.example.ui.theme.LocalAtelierColors
 import com.example.ui.theme.StudioStyleId
+import com.example.ui.theme.Windows11AcrylicBloomBackdrop
+import com.example.ui.theme.rememberSystemReducedMotion
 
 @Composable
 fun ThemesManagerScreen(
@@ -264,6 +272,7 @@ fun ThemesManagerScreen(
                     onSetFontStyle = onSetFontStyle,
                     onOpenThemeEditor = onOpenThemeEditor,
                     onOpenStudio2Picker = { showStudio2Picker = true },
+                    onSelectStudioStyle = onSelectStudioStyle,
                     onResetStudioDesign2 = onResetStudioDesign2
                 )
                 1 -> ThemeAndWallpaperEditorTab(
@@ -332,6 +341,7 @@ private fun ThirtyThemesTab(
     onSetFontStyle: (String) -> Unit,
     onOpenThemeEditor: () -> Unit,
     onOpenStudio2Picker: () -> Unit = {},
+    onSelectStudioStyle: (StudioStyleId) -> Unit = {},
     onResetStudioDesign2: () -> Unit = {}
 ) {
     val atelier = LocalAtelierColors.current
@@ -358,6 +368,168 @@ private fun ThirtyThemesTab(
                 onOpenPicker = onOpenStudio2Picker,
                 onResetDesign2 = onResetStudioDesign2
             )
+        }
+        item {
+            val isWin11Active = StudioStyleId.fromRawOrNull(metro.studioStyleId) == StudioStyleId.WINDOWS_11_ACRYLIC
+            val winAccent = if (profile.darkMode) LiquidGlassDefaults.Win11Cyan else LiquidGlassDefaults.Win11Blue
+            val reducedMotion = rememberSystemReducedMotion()
+            val previewPhase = if (reducedMotion) {
+                0.15f
+            } else {
+                val transition = rememberInfiniteTransition(label = "win11_card_preview")
+                val animated by transition.animateFloat(
+                    initialValue = 0f,
+                    targetValue = 1f,
+                    animationSpec = infiniteRepeatable(
+                        animation = tween(durationMillis = 12000, easing = LinearEasing),
+                        repeatMode = RepeatMode.Restart
+                    ),
+                    label = "win11_card_preview_phase"
+                )
+                animated
+            }
+            LiquidGlassSurface(
+                tier = if (isWin11Active) LiquidGlassTier.ELEVATED else LiquidGlassTier.CARD,
+                shape = RoundedCornerShape(16.dp),
+                isDark = profile.darkMode,
+                accentColor = winAccent,
+                highlighted = isWin11Active,
+                onClick = { onSelectStudioStyle(StudioStyleId.WINDOWS_11_ACRYLIC) },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("win11_acrylic_theme_card"),
+                contentPadding = PaddingValues(14.dp)
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        // Live miniature dynamic frosted Bloom + Acrylic depth pane preview
+                        Box(
+                            modifier = Modifier
+                                .size(width = 78.dp, height = 58.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .border(
+                                    width = 1.dp,
+                                    color = if (profile.darkMode) Color.White.copy(alpha = 0.24f) else Color.Black.copy(alpha = 0.12f),
+                                    shape = RoundedCornerShape(10.dp)
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Windows11AcrylicBloomBackdrop(
+                                isDark = profile.darkMode,
+                                phase = previewPhase,
+                                enableNoise = true,
+                                enableLightSweep = !reducedMotion,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(width = 48.dp, height = 34.dp)
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(
+                                        Brush.verticalGradient(
+                                            if (profile.darkMode) listOf(
+                                                Color(0xFF2B384C).copy(alpha = 0.68f),
+                                                Color(0xFF1A2230).copy(alpha = 0.56f)
+                                            ) else listOf(
+                                                Color.White.copy(alpha = 0.78f),
+                                                Color(0xFFEAF1FA).copy(alpha = 0.58f)
+                                            )
+                                        )
+                                    )
+                                    .border(
+                                        width = 0.9.dp,
+                                        color = if (profile.darkMode) Color.White.copy(alpha = 0.42f)
+                                        else Color.White.copy(alpha = 0.94f),
+                                        shape = RoundedCornerShape(6.dp)
+                                    ),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                // Crisp 4-pane Fluent logo mark
+                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Box(Modifier.size(6.dp).clip(RoundedCornerShape(1.dp)).background(winAccent))
+                                        Box(Modifier.size(6.dp).clip(RoundedCornerShape(1.dp)).background(winAccent.copy(alpha = 0.85f)))
+                                    }
+                                    Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        Box(Modifier.size(6.dp).clip(RoundedCornerShape(1.dp)).background(winAccent.copy(alpha = 0.85f)))
+                                        Box(Modifier.size(6.dp).clip(RoundedCornerShape(1.dp)).background(winAccent.copy(alpha = 0.65f)))
+                                    }
+                                }
+                            }
+                        }
+
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(
+                                    text = "Windows 11 Acrylic",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = atelier.ink,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(6.dp))
+                                        .background(winAccent.copy(alpha = if (profile.darkMode) 0.22f else 0.14f))
+                                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                                ) {
+                                    Text(
+                                        text = if (isWin11Active) "АКТИВНА" else "ACRYLIC",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = winAccent
+                                    )
+                                }
+                            }
+                            Text(
+                                text = "Динамический свет, микрозерно, Reveal-подсветка и живая глубина панелей",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = atelier.ink.copy(alpha = 0.72f),
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        LiquidGlassPillButton(
+                            text = if (isWin11Active) "Windows 11 Acrylic активна" else "Применить Windows 11 Acrylic",
+                            onClick = { onSelectStudioStyle(StudioStyleId.WINDOWS_11_ACRYLIC) },
+                            primary = true,
+                            icon = if (isWin11Active) Icons.Default.Check else Icons.Default.Tune,
+                            height = 48.dp,
+                            accentColor = winAccent,
+                            isDark = profile.darkMode,
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("apply_win11_acrylic_button")
+                        )
+                        if (isWin11Active) {
+                            LiquidGlassIconBadge(
+                                icon = if (profile.darkMode) Icons.Default.LightMode else Icons.Default.DarkMode,
+                                contentDescription = if (profile.darkMode) "Светлый акрил" else "Тёмный акрил",
+                                onClick = onToggleDarkMode,
+                                size = 48.dp,
+                                isDark = profile.darkMode,
+                                accentColor = winAccent,
+                                modifier = Modifier.testTag("toggle_win11_acrylic_mode")
+                            )
+                        }
+                    }
+                }
+            }
         }
         item {
             val activeAccent = if (atelier.accent == Color.Unspecified) LiquidGlassDefaults.SignatureCobalt else atelier.accent

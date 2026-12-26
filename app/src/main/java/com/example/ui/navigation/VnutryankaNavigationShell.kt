@@ -134,12 +134,18 @@ fun VnutryankaNavigationShell(
         } else null
     }
 
-    val glassAccent = LiquidGlassDefaults.SignatureCobalt
+    val isAcrylic = designConfig.direction == DesignDirection.WINDOWS_11_ACRYLIC
+    val glassAccent = if (isAcrylic) {
+        if (isDark) Color(0xFF60CDFF) else Color(0xFF0078D4)
+    } else {
+        LiquidGlassDefaults.SignatureCobalt
+    }
 
     VnutryankaFrostedBackdrop(
         isDark = isDark,
         accentColor = glassAccent,
-        showWatermarkLogo = true
+        showWatermarkLogo = true,
+        isAcrylic = isAcrylic
     ) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             val isWide = maxWidth >= 600.dp

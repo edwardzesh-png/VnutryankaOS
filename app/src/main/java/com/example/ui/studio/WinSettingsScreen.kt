@@ -896,7 +896,7 @@ fun WinSettingsScreen(
                                     WinSettingActionCard(
                                         icon = Icons.AutoMirrored.Filled.MenuBook,
                                         title = "Интерактивное руководство",
-                                        subtitle = "7 глав: 4 стиля, редактор тем и виджетов, авто-папки и облако",
+                                        subtitle = "7 глав: 5 стилей, редактор тем и виджетов, авто-папки и облако",
                                         onClick = { onNavigate(StudioDestination.GUIDE) }
                                     )
                                 }

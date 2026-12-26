@@ -102,6 +102,38 @@ fun LiveWallpaperCanvas(
         return
     }
 
+    if (com.example.ui.theme.LocalStudioTokens.current.styleId == com.example.ui.theme.StudioStyleId.WINDOWS_11_ACRYLIC) {
+        val reducedMotion = com.example.ui.theme.rememberSystemReducedMotion()
+        val staticMode = gpuSaverMode || reducedMotion
+        val phase = if (staticMode) {
+            0.12f
+        } else {
+            val transition = rememberInfiniteTransition(label = "win11_bloom_wallpaper")
+            val animated by transition.animateFloat(
+                initialValue = 0f,
+                targetValue = 1f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(durationMillis = 18000, easing = LinearEasing),
+                    repeatMode = RepeatMode.Restart
+                ),
+                label = "win11_bloom_phase"
+            )
+            animated
+        }
+        Box(modifier = modifier.fillMaxSize().then(parallaxModifier)) {
+            com.example.ui.theme.Windows11AcrylicBloomBackdrop(
+                isDark = atelier.isDark,
+                phase = phase,
+                enableNoise = true,
+                enableLightSweep = !staticMode
+            )
+            if (showCornerStamp) {
+                CornerStampOverlay(isDark = atelier.isDark)
+            }
+        }
+        return
+    }
+
     // Use user-supplied matte substrate textures directly when selected or as dark backdrop
     val substrateRes = when {
         wallpaperStyle == "DarkMatteSubstrate" -> R.drawable.bg_vnutryanka_dark_matte

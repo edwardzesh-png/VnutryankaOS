@@ -448,7 +448,7 @@ fun CustomizationHubScreen(
                     item {
                         HubVisualLiveTile(
                             title = "интерактивный гид",
-                            tooltipText = "Живой учебник по лаунчеру 2.0: 4 стиля, 3 макета, редактор темы и виджетов, авто-папки, тренажёр жестов и облачный дашборд.",
+                            tooltipText = "Живой учебник по лаунчеру 2.0: 5 стилей, 3 макета, редактор темы и виджетов, авто-папки, тренажёр жестов и облачный дашборд.",
                             tileStyle = MetroTileStyle.LUMIA_ACCENT,
                             accent = atelier.accent,
                             corner = corner,

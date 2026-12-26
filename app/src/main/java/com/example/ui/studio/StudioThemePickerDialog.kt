@@ -131,7 +131,7 @@ fun StudioDesign2EntryBanner(
                                 "${activeStyle.title} · ${activePalette.title} · ${if (darkMode) "Ночь" else "День"}"
                             activeStyle != null ->
                                 "${activeStyle.title} · Базовая палитра · ${if (darkMode) "Ночь" else "День"}"
-                            else -> "4 стилевых профиля + 16 Chrome-палитр (добавочно к 30 темам)"
+                            else -> "5 стилевых профилей + 17 Chrome-палитр (добавочно к 30 темам)"
                         }
                         Text(
                             text = subtitle,
@@ -246,7 +246,7 @@ fun StudioThemePickerDialog(
                             color = if (darkMode) Color(0xFFF1F5F9) else Color(0xFF0F172A)
                         )
                         Text(
-                            text = "4 стиля · 16 Chrome-палитр · без чистого #000000",
+                            text = "5 стилей · 17 Chrome-палитр · без чистого #000000",
                             style = MaterialTheme.typography.labelSmall,
                             color = if (darkMode) Color(0xFF94A3B8) else Color(0xFF475569)
                         )
@@ -396,10 +396,10 @@ fun StudioThemePickerDialog(
                         }
                     }
 
-                    // 4 Style Variants
+                    // 5 Style Variants
                     item {
                         Text(
-                            text = "4 стилевых профиля (геометрия + схема)",
+                            text = "5 стилевых профилей (геометрия + схема)",
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onSurface
                         )
@@ -477,7 +477,7 @@ fun StudioThemePickerDialog(
                         }
                     }
 
-                    // 16 Chrome Split-Palettes
+                    // 17 Chrome Split-Palettes
                     item {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -485,7 +485,7 @@ fun StudioThemePickerDialog(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "16 палитр Chrome-кружков",
+                                text = "17 палитр Chrome-кружков",
                                 style = MaterialTheme.typography.titleMedium,
                                 color = if (darkMode) Color(0xFFF1F5F9) else Color(0xFF0F172A)
                             )

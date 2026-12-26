@@ -320,8 +320,8 @@ class ExampleUnitTest {
 
     @Test
     fun studioDesignSystemCatalogResolvesAllStylesAndChromePalettes() {
-        assertEquals(4, StudioStyleId.entries.size)
-        assertEquals(16, StudioDesignCatalog.chromePalettes.size)
+        assertEquals(5, StudioStyleId.entries.size)
+        assertEquals(17, StudioDesignCatalog.chromePalettes.size)
 
         val inactive = StudioDesignCatalog.resolveTokens(null, null, isDark = false)
         assertFalse(inactive.isActive)
@@ -341,16 +341,35 @@ class ExampleUnitTest {
             assertEquals(4, tokens.cardRadiusDp)
             assertEquals(2f, tokens.borderWidthDp, 0.001f)
         }
+
+        val win11Tokens = StudioDesignCatalog.resolveTokens(
+            StudioStyleId.WINDOWS_11_ACRYLIC.name,
+            "win11_acrylic",
+            isDark = true
+        )
+        assertTrue(win11Tokens.isActive)
+        assertEquals("win11_acrylic", win11Tokens.paletteId)
+        assertEquals(12, win11Tokens.cardRadiusDp)
+        val win11Dark = StudioDesignCatalog.resolveHexScheme(
+            StudioStyleId.WINDOWS_11_ACRYLIC,
+            "win11_acrylic",
+            isDark = true
+        )
+        assertFalse(win11Dark.background.equals("#000000", ignoreCase = true))
     }
 
     @Test
     fun designSystemAndDirectionsWork() {
-        assertEquals(4, com.example.ui.theme.DesignDirection.entries.size)
+        assertEquals(5, com.example.ui.theme.DesignDirection.entries.size)
         val dir = com.example.ui.theme.DesignDirection.OBSIDIAN_NEON
         val config = com.example.ui.theme.DesignSystem.buildThemeConfig(direction = dir, isDark = true)
         assertEquals(18, config.cardRadiusDp)
         assertEquals(12, config.chipRadiusDp)
         assertTrue(config.isDark)
+
+        val win11Dir = com.example.ui.theme.DesignDirection.WINDOWS_11_ACRYLIC
+        assertEquals(StudioStyleId.WINDOWS_11_ACRYLIC, win11Dir.toStudioStyleId())
+        assertEquals(win11Dir, com.example.ui.theme.DesignDirection.fromStudioStyleId(StudioStyleId.WINDOWS_11_ACRYLIC))
 
         val next = com.example.ui.theme.DesignSystem.nextDirection(com.example.ui.theme.DesignDirection.OBSIDIAN_NEON)
         assertEquals(com.example.ui.theme.DesignDirection.MINIMALIST, next)

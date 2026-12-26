@@ -1,11 +1,19 @@
 package com.example.ui.theme
 
+import android.graphics.Bitmap
 import android.os.Build
+import android.provider.Settings
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -13,6 +21,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -44,22 +54,36 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ImageShader
+import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -70,6 +94,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 
 /**
  * 4 Optical Depth Tiers of Vnutryanka Workshop — Liquid Glass Design System.
@@ -92,6 +119,60 @@ object LiquidGlassDefaults {
     val WetSlateBase = Color(0xFF121720)
     val ConcreteLightBase = Color(0xFFE7EAEE)
     val ConcreteLightWarm = Color(0xFFF3F5F8)
+    val Win11Blue = Color(0xFF0078D4)
+    val Win11Cyan = Color(0xFF60CDFF)
+    val Win11Iris = Color(0xFF5B6EE1)
+    val Win11DarkBase = Color(0xFF141922)
+    val Win11LightBase = Color(0xFFEEF3FA)
+}
+
+/**
+ * Shared 64x64 procedural monochrome acrylic noise texture (cached once process-wide)
+ * to eliminate gradient banding and give frosted glass physical grain, matching
+ * Windows 11 Fluent Acrylic noise layering at zero per-frame allocation cost.
+ */
+internal object AcrylicNoiseCache {
+    val brush: ShaderBrush by lazy {
+        val size = 64
+        val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val pixels = IntArray(size * size)
+        var seed = 0x5A17E3D1
+        for (i in pixels.indices) {
+            seed = seed * 1664525 + 1013904223
+            val luma = (seed ushr 24) and 0xFF
+            // Pre-scaled subtle white/black micro-grain with variable alpha
+            val alpha = 28 + ((seed ushr 16) and 0x2F)
+            pixels[i] = (alpha shl 24) or (luma shl 16) or (luma shl 8) or luma
+        }
+        bitmap.setPixels(pixels, 0, size, 0, 0, size, size)
+        ShaderBrush(
+            ImageShader(
+                image = bitmap.asImageBitmap(),
+                tileModeX = TileMode.Repeated,
+                tileModeY = TileMode.Repeated
+            )
+        )
+    }
+}
+
+/**
+ * Reads system animator duration scale so acrylic lighting drifts and spring depth transitions
+ * automatically respect Android Accessibility "Remove animations" / reduced motion.
+ */
+@Composable
+fun rememberSystemReducedMotion(): Boolean {
+    val context = LocalContext.current
+    return remember(context) {
+        try {
+            Settings.Global.getFloat(
+                context.contentResolver,
+                Settings.Global.ANIMATOR_DURATION_SCALE,
+                1f
+            ) == 0f
+        } catch (_: Throwable) {
+            false
+        }
+    }
 }
 
 @Immutable
@@ -120,11 +201,88 @@ fun rememberLiquidGlassSpec(
     tier: LiquidGlassTier,
     isDark: Boolean = LocalAtelierColors.current.isDark,
     accentColor: Color = LocalAtelierColors.current.accent,
-    highlighted: Boolean = false
+    highlighted: Boolean = false,
+    isAcrylic: Boolean = LocalStudioTokens.current.styleId == StudioStyleId.WINDOWS_11_ACRYLIC
 ): LiquidGlassSpec {
-    val activeAccent = if (accentColor == Color.Unspecified) LiquidGlassDefaults.SignatureCobalt else accentColor
-    return remember(tier, isDark, activeAccent, highlighted) {
-        if (isDark) {
+    val activeAccent = if (accentColor == Color.Unspecified) {
+        if (isAcrylic) LiquidGlassDefaults.Win11Blue else LiquidGlassDefaults.SignatureCobalt
+    } else {
+        accentColor
+    }
+    return remember(tier, isDark, activeAccent, highlighted, isAcrylic) {
+        if (isAcrylic) {
+            if (isDark) {
+                val (topA, bodyA, borderTopA, borderBotA, elev) = when (tier) {
+                    LiquidGlassTier.SUBTLE -> arrayOf(0.11f, 0.36f, 0.22f, 0.08f, 0f)
+                    LiquidGlassTier.CARD -> arrayOf(0.15f, 0.48f, 0.30f, 0.10f, 3f)
+                    LiquidGlassTier.ELEVATED -> arrayOf(0.20f, 0.56f, 0.38f, 0.14f, 8f)
+                    LiquidGlassTier.FLOATING -> arrayOf(0.24f, 0.64f, 0.46f, 0.18f, 14f)
+                }
+                val fill = if (highlighted) {
+                    Brush.verticalGradient(
+                        listOf(
+                            activeAccent.copy(alpha = 0.28f),
+                            Color(0xFF1B2433).copy(alpha = bodyA + 0.10f)
+                        )
+                    )
+                } else {
+                    Brush.verticalGradient(
+                        listOf(
+                            Color(0xFF283447).copy(alpha = bodyA * 0.85f + topA * 0.45f),
+                            Color(0xFF161D29).copy(alpha = bodyA)
+                        )
+                    )
+                }
+                val border = Brush.verticalGradient(
+                    listOf(
+                        if (highlighted) activeAccent.copy(alpha = 0.72f) else Color.White.copy(alpha = borderTopA),
+                        Color.White.copy(alpha = borderBotA)
+                    )
+                )
+                LiquidGlassSpec(
+                    fillBrush = fill,
+                    borderBrush = border,
+                    borderWidth = if (highlighted) 1.2.dp else 1.0.dp,
+                    shadowElevation = elev.dp,
+                    contentColor = Color(0xFFF3F6FA)
+                )
+            } else {
+                val (topA, bodyA, borderTopA, borderBotA, elev) = when (tier) {
+                    LiquidGlassTier.SUBTLE -> arrayOf(0.42f, 0.34f, 0.78f, 0.22f, 0f)
+                    LiquidGlassTier.CARD -> arrayOf(0.62f, 0.50f, 0.88f, 0.28f, 3f)
+                    LiquidGlassTier.ELEVATED -> arrayOf(0.74f, 0.62f, 0.94f, 0.34f, 7f)
+                    LiquidGlassTier.FLOATING -> arrayOf(0.82f, 0.70f, 1.0f, 0.40f, 12f)
+                }
+                val fill = if (highlighted) {
+                    Brush.verticalGradient(
+                        listOf(
+                            activeAccent.copy(alpha = 0.18f),
+                            Color.White.copy(alpha = topA + 0.08f)
+                        )
+                    )
+                } else {
+                    Brush.verticalGradient(
+                        listOf(
+                            Color.White.copy(alpha = topA),
+                            Color(0xFFEAF1FA).copy(alpha = bodyA)
+                        )
+                    )
+                }
+                val border = Brush.verticalGradient(
+                    listOf(
+                        if (highlighted) activeAccent.copy(alpha = 0.68f) else Color.White.copy(alpha = borderTopA),
+                        Color(0xFF8FA2BC).copy(alpha = borderBotA)
+                    )
+                )
+                LiquidGlassSpec(
+                    fillBrush = fill,
+                    borderBrush = border,
+                    borderWidth = if (highlighted) 1.2.dp else 1.0.dp,
+                    shadowElevation = elev.dp,
+                    contentColor = Color(0xFF1A1F29)
+                )
+            }
+        } else if (isDark) {
             val metrics = when (tier) {
                 LiquidGlassTier.SUBTLE -> LiquidGlassTierMetrics(0.08f, 0.04f, 0.18f, 0.06f, 0.dp)
                 LiquidGlassTier.CARD -> LiquidGlassTierMetrics(0.14f, 0.07f, 0.26f, 0.09f, 2.dp)
@@ -209,13 +367,204 @@ fun rememberLiquidGlassSpec(
  * Layer 3 (Workshop Seal): Centered transparent `vnutryanka_logo` deeply behind glass (alpha 0.12-0.16, blur on Android 12+).
  */
 @Composable
+fun Windows11AcrylicBloomBackdrop(
+    isDark: Boolean,
+    modifier: Modifier = Modifier,
+    phase: Float = 0f,
+    enableNoise: Boolean = true,
+    enableLightSweep: Boolean = true
+) {
+    val bloomBlurMod = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        Modifier.blur(28.dp)
+    } else {
+        Modifier
+    }
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(
+                if (isDark) {
+                    Brush.verticalGradient(
+                        listOf(
+                            Color(0xFF0E141F),
+                            LiquidGlassDefaults.Win11DarkBase,
+                            Color(0xFF1A2438)
+                        )
+                    )
+                } else {
+                    Brush.verticalGradient(
+                        listOf(
+                            Color(0xFFE6EFFB),
+                            LiquidGlassDefaults.Win11LightBase,
+                            Color(0xFFD9E6FA)
+                        )
+                    )
+                }
+            )
+    ) {
+        // Blurred Bloom color lobes — authentic Windows 11 Acrylic ambient light
+        Canvas(
+            modifier = Modifier
+                .fillMaxSize()
+                .then(bloomBlurMod)
+        ) {
+            val w = size.width
+            val h = size.height
+            val angle = phase * PI * 2.0
+            val shiftX = sin(angle).toFloat() * (w * 0.065f)
+            val shiftY = cos(angle).toFloat() * (h * 0.04f)
+
+            // Primary Fluent Cobalt Bloom lobe
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        LiquidGlassDefaults.Win11Blue.copy(alpha = if (isDark) 0.62f else 0.36f),
+                        Color.Transparent
+                    ),
+                    center = Offset(w * 0.50f + shiftX, h * 0.44f + shiftY),
+                    radius = w * 0.80f
+                ),
+                radius = w * 0.80f,
+                center = Offset(w * 0.50f + shiftX, h * 0.44f + shiftY)
+            )
+            // Secondary Optical Cyan caustic lobe
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        LiquidGlassDefaults.Win11Cyan.copy(alpha = if (isDark) 0.48f else 0.40f),
+                        Color.Transparent
+                    ),
+                    center = Offset(w * 0.18f - shiftX * 0.7f, h * 0.20f + shiftY * 0.6f),
+                    radius = w * 0.62f
+                ),
+                radius = w * 0.62f,
+                center = Offset(w * 0.18f - shiftX * 0.7f, h * 0.20f + shiftY * 0.6f)
+            )
+            // Tertiary Iris depth lobe
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        LiquidGlassDefaults.Win11Iris.copy(alpha = if (isDark) 0.46f else 0.28f),
+                        Color.Transparent
+                    ),
+                    center = Offset(w * 0.86f - shiftX * 0.4f, h * 0.74f - shiftY * 0.8f),
+                    radius = w * 0.66f
+                ),
+                radius = w * 0.66f,
+                center = Offset(w * 0.86f - shiftX * 0.4f, h * 0.74f - shiftY * 0.8f)
+            )
+            // Dynamic upper specular petal sheen
+            drawOval(
+                color = (if (isDark) LiquidGlassDefaults.Win11Cyan else Color.White)
+                    .copy(alpha = if (isDark) 0.16f else 0.48f),
+                topLeft = Offset(w * 0.06f + shiftX * 0.5f, h * 0.34f - shiftY * 0.35f),
+                size = Size(w * 0.88f, h * 0.26f)
+            )
+        }
+
+        // Dynamic frosted glass diagonal caustic light sweep + luminosity wash
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val w = size.width
+            val h = size.height
+            // Luminosity tint veil
+            drawRect(
+                color = if (isDark) Color(0xFF0E131B).copy(alpha = 0.24f)
+                else Color.White.copy(alpha = 0.18f)
+            )
+            if (enableLightSweep) {
+                val sweep = (sin(phase * PI * 2.0) * 0.5 + 0.5).toFloat()
+                val bandStart = -w * 0.35f + sweep * (w * 1.15f)
+                drawRect(
+                    brush = Brush.linearGradient(
+                        colors = listOf(
+                            Color.Transparent,
+                            (if (isDark) Color(0xFF93D5FF) else Color.White)
+                                .copy(alpha = if (isDark) 0.075f else 0.26f),
+                            Color.Transparent
+                        ),
+                        start = Offset(bandStart, 0f),
+                        end = Offset(bandStart + w * 0.65f, h * 0.85f)
+                    )
+                )
+            }
+            // Subtle top-lit ambient horizon reflection
+            drawRect(
+                brush = Brush.verticalGradient(
+                    colors = listOf(
+                        (if (isDark) Color(0xFFC9E7FF) else Color.White)
+                            .copy(alpha = if (isDark) 0.08f else 0.34f),
+                        Color.Transparent
+                    ),
+                    endY = h * 0.42f
+                )
+            )
+            // Fluent micro-grain noise layer to eliminate color banding
+            if (enableNoise) {
+                drawRect(
+                    brush = AcrylicNoiseCache.brush,
+                    alpha = if (isDark) 0.18f else 0.14f
+                )
+            }
+        }
+    }
+}
+
+@Composable
 fun VnutryankaFrostedBackdrop(
     modifier: Modifier = Modifier,
     isDark: Boolean = LocalAtelierColors.current.isDark,
     accentColor: Color = LiquidGlassDefaults.SignatureCobalt,
     showWatermarkLogo: Boolean = true,
+    isAcrylic: Boolean = LocalStudioTokens.current.styleId == StudioStyleId.WINDOWS_11_ACRYLIC,
     content: @Composable BoxScope.() -> Unit = {}
 ) {
+    if (isAcrylic) {
+        val reducedMotion = rememberSystemReducedMotion()
+        val phase = if (reducedMotion) {
+            0.12f
+        } else {
+            val transition = rememberInfiniteTransition(label = "acrylic_backdrop_light")
+            val animated by transition.animateFloat(
+                initialValue = 0f,
+                targetValue = 1f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(durationMillis = 20000, easing = LinearEasing),
+                    repeatMode = RepeatMode.Restart
+                ),
+                label = "acrylic_backdrop_phase"
+            )
+            animated
+        }
+        Box(modifier = modifier.fillMaxSize()) {
+            Windows11AcrylicBloomBackdrop(
+                isDark = isDark,
+                phase = phase,
+                enableNoise = true,
+                enableLightSweep = !reducedMotion
+            )
+            if (showWatermarkLogo) {
+                val watermarkBlur = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    Modifier.blur(3.dp)
+                } else {
+                    Modifier
+                }
+                Image(
+                    painter = painterResource(id = R.drawable.img_vnutryanka_stamp_alpha),
+                    contentDescription = null,
+                    colorFilter = ColorFilter.tint(if (isDark) Color.White else Color(0xFF0F2C4C)),
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .size(270.dp)
+                        .then(watermarkBlur)
+                        .alpha(if (isDark) 0.08f else 0.06f)
+                )
+            }
+            content()
+        }
+        return
+    }
+
     val activeAccent = if (accentColor == Color.Unspecified) LiquidGlassDefaults.SignatureCobalt else accentColor
     val secondaryCaustic = LiquidGlassDefaults.OpticalCyan
 
@@ -340,28 +689,123 @@ fun LiquidGlassSurface(
     contentPadding: PaddingValues = PaddingValues(0.dp),
     content: @Composable BoxScope.() -> Unit
 ) {
+    val isAcrylic = LocalStudioTokens.current.styleId == StudioStyleId.WINDOWS_11_ACRYLIC
+    val reducedMotion = rememberSystemReducedMotion()
     val haptic = LocalHapticFeedback.current
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (pressed && onClick != null) 0.975f else 1f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMedium
-        ),
-        label = "liquid_glass_press_scale"
-    )
+    val hovered by interactionSource.collectIsHoveredAsState()
+    val focused by interactionSource.collectIsFocusedAsState()
+    val interactive = onClick != null
+
+    var pointerOffset by remember { mutableStateOf(Offset.Unspecified) }
+    var pointerActive by remember { mutableStateOf(false) }
+
     val spec = rememberLiquidGlassSpec(
         tier = tier,
         isDark = isDark,
         accentColor = accentColor,
-        highlighted = highlighted
+        highlighted = highlighted,
+        isAcrylic = isAcrylic
     )
+
+    // Physical Fluent depth transitions:
+    // Hover / Focus subtly lifts Z-elevation; Press dips inward (Rest -> Hover lift -> Pressed inset).
+    val targetScale = when {
+        reducedMotion -> 1f
+        pressed && interactive -> 0.972f
+        (hovered || focused) && interactive && isAcrylic -> 1.012f
+        else -> 1f
+    }
+    val scale by animateFloatAsState(
+        targetValue = targetScale,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioMediumBouncy,
+            stiffness = if (pressed) Spring.StiffnessMedium else Spring.StiffnessLow
+        ),
+        label = "liquid_glass_press_scale"
+    )
+
+    val targetElevation = when {
+        !interactive -> spec.shadowElevation
+        pressed && isAcrylic -> (spec.shadowElevation - 2.dp).coerceAtLeast(1.dp)
+        (hovered || focused) && isAcrylic -> spec.shadowElevation + 4.dp
+        else -> spec.shadowElevation
+    }
+    val animatedElevation by animateDpAsState(
+        targetValue = targetElevation,
+        animationSpec = if (reducedMotion) tween(0) else spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMedium
+        ),
+        label = "acrylic_depth_elevation"
+    )
+
+    val spotlightTarget = when {
+        !isAcrylic -> 0f
+        pressed -> 1f
+        pointerActive && interactive -> 0.78f
+        hovered || focused -> 0.58f
+        highlighted -> 0.30f
+        else -> 0f
+    }
+    val spotlightAlpha by animateFloatAsState(
+        targetValue = spotlightTarget,
+        animationSpec = tween(durationMillis = if (pressed) 90 else 220),
+        label = "acrylic_reveal_spotlight"
+    )
+
+    val depthLiftAlpha by animateFloatAsState(
+        targetValue = when {
+            !isAcrylic -> 0f
+            pressed -> 0.14f
+            hovered || focused -> 0.08f
+            else -> 0f
+        },
+        animationSpec = tween(durationMillis = 160),
+        label = "acrylic_surface_sheen"
+    )
+
+    val activeAccent = if (accentColor == Color.Unspecified) {
+        if (isAcrylic) LiquidGlassDefaults.Win11Cyan else LiquidGlassDefaults.SignatureCobalt
+    } else {
+        accentColor
+    }
+
+    val pointerModifier = if (isAcrylic && interactive) {
+        Modifier.pointerInput(Unit) {
+            awaitPointerEventScope {
+                while (true) {
+                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                    val change = event.changes.firstOrNull()
+                    when (event.type) {
+                        PointerEventType.Press,
+                        PointerEventType.Move,
+                        PointerEventType.Enter -> {
+                            if (change != null) {
+                                pointerOffset = change.position
+                                pointerActive = true
+                            }
+                        }
+                        PointerEventType.Release,
+                        PointerEventType.Exit -> {
+                            pointerActive = false
+                        }
+                        else -> Unit
+                    }
+                }
+            }
+        }
+    } else {
+        Modifier
+    }
 
     val clickModifier = if (onClick != null) {
         Modifier.clickable(
             interactionSource = interactionSource,
-            indication = androidx.compose.material3.ripple(),
+            indication = androidx.compose.material3.ripple(
+                color = if (isAcrylic) activeAccent else Color.Unspecified
+            ),
             role = Role.Button,
             onClick = {
                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -377,19 +821,89 @@ fun LiquidGlassSurface(
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
+                translationY = if (isAcrylic && !reducedMotion && interactive && (hovered || focused) && !pressed) -1.5f else 0f
             }
             .then(
-                if (spec.shadowElevation > 0.dp) {
+                if (animatedElevation > 0.dp) {
                     Modifier.shadow(
-                        elevation = spec.shadowElevation,
+                        elevation = animatedElevation,
                         shape = shape,
-                        ambientColor = accentColor.copy(alpha = 0.25f),
-                        spotColor = Color.Black.copy(alpha = 0.35f)
+                        ambientColor = activeAccent.copy(alpha = if (isAcrylic) 0.30f else 0.25f),
+                        spotColor = Color.Black.copy(alpha = if (isDark) 0.44f else 0.24f)
                     )
                 } else Modifier
             )
             .clip(shape)
             .background(spec.fillBrush)
+            .then(pointerModifier)
+            .drawWithContent {
+                if (isAcrylic) {
+                    // Subtle frosted micro-grain inside acrylic panels prevents banding
+                    drawRect(
+                        brush = AcrylicNoiseCache.brush,
+                        alpha = if (isDark) 0.14f else 0.10f
+                    )
+                    // Dynamic frosted interior sheen during hover / focus / press
+                    if (depthLiftAlpha > 0.005f) {
+                        drawRect(
+                            brush = Brush.verticalGradient(
+                                listOf(
+                                    Color.White.copy(alpha = if (isDark) depthLiftAlpha else depthLiftAlpha * 1.8f),
+                                    activeAccent.copy(alpha = depthLiftAlpha * 0.35f)
+                                )
+                            )
+                        )
+                    }
+                    // Localized Fluent Reveal glow under pointer / touch
+                    if (spotlightAlpha > 0.01f) {
+                        val center = if (pointerOffset != Offset.Unspecified) {
+                            pointerOffset
+                        } else {
+                            Offset(size.width * 0.5f, size.height * 0.28f)
+                        }
+                        val glowRadius = (size.maxDimension * 0.72f).coerceAtLeast(140f)
+                        drawRect(
+                            brush = Brush.radialGradient(
+                                colors = listOf(
+                                    (if (isDark) Color(0xFFD8F0FF) else Color.White)
+                                        .copy(alpha = (if (isDark) 0.16f else 0.36f) * spotlightAlpha),
+                                    activeAccent.copy(alpha = (if (isDark) 0.10f else 0.12f) * spotlightAlpha),
+                                    Color.Transparent
+                                ),
+                                center = center,
+                                radius = glowRadius
+                            )
+                        )
+                    }
+                }
+
+                drawContent()
+
+                // Crisp top-lit acrylic rim + pointer-reactive Reveal spotlight border
+                if (isAcrylic && spotlightAlpha > 0.01f) {
+                    val center = if (pointerOffset != Offset.Unspecified) {
+                        pointerOffset
+                    } else {
+                        Offset(size.width * 0.5f, 0f)
+                    }
+                    val rimRadius = (size.maxDimension * 0.58f).coerceAtLeast(120f)
+                    val outline = shape.createOutline(size, layoutDirection, this)
+                    drawOutline(
+                        outline = outline,
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                (if (isDark) Color.White else activeAccent)
+                                    .copy(alpha = (if (isDark) 0.85f else 0.65f) * spotlightAlpha),
+                                activeAccent.copy(alpha = 0.42f * spotlightAlpha),
+                                Color.Transparent
+                            ),
+                            center = center,
+                            radius = rimRadius
+                        ),
+                        style = Stroke(width = 2.2.dp.toPx())
+                    )
+                }
+            }
             .border(BorderStroke(spec.borderWidth, spec.borderBrush), shape)
             .then(clickModifier)
             .padding(contentPadding),
