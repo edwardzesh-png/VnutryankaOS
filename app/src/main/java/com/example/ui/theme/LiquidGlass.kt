@@ -57,6 +57,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -125,6 +126,52 @@ object LiquidGlassDefaults {
     val Win11DarkBase = Color(0xFF141922)
     val Win11LightBase = Color(0xFFEEF3FA)
 }
+
+/**
+ * Real-time user-tunable parameters for Windows 11 Acrylic frosted glass surfaces.
+ * Clamped safely so GPU usage stays bounded across Android 7–15 devices.
+ */
+@Immutable
+data class AcrylicTuningConfig(
+    val blurRadiusDp: Float = DEFAULT_BLUR_RADIUS_DP,
+    val ambientLightIntensity: Float = DEFAULT_LIGHT_INTENSITY,
+    val depthEffectsEnabled: Boolean = true,
+    val lightSweepEnabled: Boolean = true,
+    val noiseEnabled: Boolean = true
+) {
+    fun clamped(): AcrylicTuningConfig = copy(
+        blurRadiusDp = blurRadiusDp.coerceIn(MIN_BLUR_RADIUS_DP, MAX_BLUR_RADIUS_DP),
+        ambientLightIntensity = ambientLightIntensity.coerceIn(MIN_LIGHT_INTENSITY, MAX_LIGHT_INTENSITY)
+    )
+
+    companion object {
+        const val MIN_BLUR_RADIUS_DP = 0f
+        const val MAX_BLUR_RADIUS_DP = 48f
+        const val DEFAULT_BLUR_RADIUS_DP = 28f
+
+        const val MIN_LIGHT_INTENSITY = 0f
+        const val MAX_LIGHT_INTENSITY = 1.5f
+        const val DEFAULT_LIGHT_INTENSITY = 1.0f
+
+        val Subtle = AcrylicTuningConfig(
+            blurRadiusDp = 16f,
+            ambientLightIntensity = 0.55f,
+            depthEffectsEnabled = false,
+            lightSweepEnabled = false,
+            noiseEnabled = true
+        )
+        val Balanced = AcrylicTuningConfig()
+        val Vivid = AcrylicTuningConfig(
+            blurRadiusDp = 40f,
+            ambientLightIntensity = 1.40f,
+            depthEffectsEnabled = true,
+            lightSweepEnabled = true,
+            noiseEnabled = true
+        )
+    }
+}
+
+val LocalAcrylicTuning = staticCompositionLocalOf { AcrylicTuningConfig() }
 
 /**
  * Shared 64x64 procedural monochrome acrylic noise texture (cached once process-wide)
@@ -371,11 +418,21 @@ fun Windows11AcrylicBloomBackdrop(
     isDark: Boolean,
     modifier: Modifier = Modifier,
     phase: Float = 0f,
-    enableNoise: Boolean = true,
-    enableLightSweep: Boolean = true
+    blurRadiusDp: Float = LocalAcrylicTuning.current.blurRadiusDp,
+    ambientLightIntensity: Float = LocalAcrylicTuning.current.ambientLightIntensity,
+    enableNoise: Boolean = LocalAcrylicTuning.current.noiseEnabled,
+    enableLightSweep: Boolean = LocalAcrylicTuning.current.lightSweepEnabled
 ) {
-    val bloomBlurMod = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-        Modifier.blur(28.dp)
+    val safeBlur = blurRadiusDp.coerceIn(
+        AcrylicTuningConfig.MIN_BLUR_RADIUS_DP,
+        AcrylicTuningConfig.MAX_BLUR_RADIUS_DP
+    )
+    val lightFactor = ambientLightIntensity.coerceIn(
+        AcrylicTuningConfig.MIN_LIGHT_INTENSITY,
+        AcrylicTuningConfig.MAX_LIGHT_INTENSITY
+    )
+    val bloomBlurMod = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && safeBlur >= 0.5f) {
+        Modifier.blur(safeBlur.dp)
     } else {
         Modifier
     }
@@ -418,7 +475,9 @@ fun Windows11AcrylicBloomBackdrop(
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        LiquidGlassDefaults.Win11Blue.copy(alpha = if (isDark) 0.62f else 0.36f),
+                        LiquidGlassDefaults.Win11Blue.copy(
+                            alpha = ((if (isDark) 0.62f else 0.36f) * lightFactor).coerceIn(0f, 0.92f)
+                        ),
                         Color.Transparent
                     ),
                     center = Offset(w * 0.50f + shiftX, h * 0.44f + shiftY),
@@ -431,7 +490,9 @@ fun Windows11AcrylicBloomBackdrop(
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        LiquidGlassDefaults.Win11Cyan.copy(alpha = if (isDark) 0.48f else 0.40f),
+                        LiquidGlassDefaults.Win11Cyan.copy(
+                            alpha = ((if (isDark) 0.48f else 0.40f) * lightFactor).coerceIn(0f, 0.82f)
+                        ),
                         Color.Transparent
                     ),
                     center = Offset(w * 0.18f - shiftX * 0.7f, h * 0.20f + shiftY * 0.6f),
@@ -444,7 +505,9 @@ fun Windows11AcrylicBloomBackdrop(
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        LiquidGlassDefaults.Win11Iris.copy(alpha = if (isDark) 0.46f else 0.28f),
+                        LiquidGlassDefaults.Win11Iris.copy(
+                            alpha = ((if (isDark) 0.46f else 0.28f) * lightFactor).coerceIn(0f, 0.78f)
+                        ),
                         Color.Transparent
                     ),
                     center = Offset(w * 0.86f - shiftX * 0.4f, h * 0.74f - shiftY * 0.8f),
@@ -456,7 +519,7 @@ fun Windows11AcrylicBloomBackdrop(
             // Dynamic upper specular petal sheen
             drawOval(
                 color = (if (isDark) LiquidGlassDefaults.Win11Cyan else Color.White)
-                    .copy(alpha = if (isDark) 0.16f else 0.48f),
+                    .copy(alpha = ((if (isDark) 0.16f else 0.48f) * lightFactor).coerceIn(0f, 0.72f)),
                 topLeft = Offset(w * 0.06f + shiftX * 0.5f, h * 0.34f - shiftY * 0.35f),
                 size = Size(w * 0.88f, h * 0.26f)
             )
@@ -471,7 +534,7 @@ fun Windows11AcrylicBloomBackdrop(
                 color = if (isDark) Color(0xFF0E131B).copy(alpha = 0.24f)
                 else Color.White.copy(alpha = 0.18f)
             )
-            if (enableLightSweep) {
+            if (enableLightSweep && lightFactor > 0.02f) {
                 val sweep = (sin(phase * PI * 2.0) * 0.5 + 0.5).toFloat()
                 val bandStart = -w * 0.35f + sweep * (w * 1.15f)
                 drawRect(
@@ -479,7 +542,7 @@ fun Windows11AcrylicBloomBackdrop(
                         colors = listOf(
                             Color.Transparent,
                             (if (isDark) Color(0xFF93D5FF) else Color.White)
-                                .copy(alpha = if (isDark) 0.075f else 0.26f),
+                                .copy(alpha = ((if (isDark) 0.075f else 0.26f) * lightFactor).coerceIn(0f, 0.48f)),
                             Color.Transparent
                         ),
                         start = Offset(bandStart, 0f),
@@ -488,16 +551,18 @@ fun Windows11AcrylicBloomBackdrop(
                 )
             }
             // Subtle top-lit ambient horizon reflection
-            drawRect(
-                brush = Brush.verticalGradient(
-                    colors = listOf(
-                        (if (isDark) Color(0xFFC9E7FF) else Color.White)
-                            .copy(alpha = if (isDark) 0.08f else 0.34f),
-                        Color.Transparent
-                    ),
-                    endY = h * 0.42f
+            if (lightFactor > 0.02f) {
+                drawRect(
+                    brush = Brush.verticalGradient(
+                        colors = listOf(
+                            (if (isDark) Color(0xFFC9E7FF) else Color.White)
+                                .copy(alpha = ((if (isDark) 0.08f else 0.34f) * lightFactor).coerceIn(0f, 0.56f)),
+                            Color.Transparent
+                        ),
+                        endY = h * 0.42f
+                    )
                 )
-            )
+            }
             // Fluent micro-grain noise layer to eliminate color banding
             if (enableNoise) {
                 drawRect(
@@ -519,8 +584,10 @@ fun VnutryankaFrostedBackdrop(
     content: @Composable BoxScope.() -> Unit = {}
 ) {
     if (isAcrylic) {
+        val tuning = LocalAcrylicTuning.current
         val reducedMotion = rememberSystemReducedMotion()
-        val phase = if (reducedMotion) {
+        val animateAmbient = !reducedMotion && tuning.lightSweepEnabled
+        val phase = if (!animateAmbient) {
             0.12f
         } else {
             val transition = rememberInfiniteTransition(label = "acrylic_backdrop_light")
@@ -539,8 +606,10 @@ fun VnutryankaFrostedBackdrop(
             Windows11AcrylicBloomBackdrop(
                 isDark = isDark,
                 phase = phase,
-                enableNoise = true,
-                enableLightSweep = !reducedMotion
+                blurRadiusDp = tuning.blurRadiusDp,
+                ambientLightIntensity = tuning.ambientLightIntensity,
+                enableNoise = tuning.noiseEnabled,
+                enableLightSweep = animateAmbient
             )
             if (showWatermarkLogo) {
                 val watermarkBlur = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -690,7 +759,14 @@ fun LiquidGlassSurface(
     content: @Composable BoxScope.() -> Unit
 ) {
     val isAcrylic = LocalStudioTokens.current.styleId == StudioStyleId.WINDOWS_11_ACRYLIC
+    val tuning = LocalAcrylicTuning.current
     val reducedMotion = rememberSystemReducedMotion()
+    val useDepth = isAcrylic && tuning.depthEffectsEnabled && !reducedMotion
+    val useReveal = isAcrylic && tuning.lightSweepEnabled && tuning.ambientLightIntensity > 0.02f
+    val lightFactor = tuning.ambientLightIntensity.coerceIn(
+        AcrylicTuningConfig.MIN_LIGHT_INTENSITY,
+        AcrylicTuningConfig.MAX_LIGHT_INTENSITY
+    )
     val haptic = LocalHapticFeedback.current
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
@@ -713,8 +789,9 @@ fun LiquidGlassSurface(
     // Hover / Focus subtly lifts Z-elevation; Press dips inward (Rest -> Hover lift -> Pressed inset).
     val targetScale = when {
         reducedMotion -> 1f
+        isAcrylic && !tuning.depthEffectsEnabled -> 1f
         pressed && interactive -> 0.972f
-        (hovered || focused) && interactive && isAcrylic -> 1.012f
+        (hovered || focused) && interactive && useDepth -> 1.012f
         else -> 1f
     }
     val scale by animateFloatAsState(
@@ -726,11 +803,12 @@ fun LiquidGlassSurface(
         label = "liquid_glass_press_scale"
     )
 
+    val baseElevation = if (isAcrylic && !tuning.depthEffectsEnabled) 0.dp else spec.shadowElevation
     val targetElevation = when {
-        !interactive -> spec.shadowElevation
-        pressed && isAcrylic -> (spec.shadowElevation - 2.dp).coerceAtLeast(1.dp)
-        (hovered || focused) && isAcrylic -> spec.shadowElevation + 4.dp
-        else -> spec.shadowElevation
+        !interactive -> baseElevation
+        pressed && useDepth -> (baseElevation - 2.dp).coerceAtLeast(1.dp)
+        (hovered || focused) && useDepth -> baseElevation + 4.dp
+        else -> baseElevation
     }
     val animatedElevation by animateDpAsState(
         targetValue = targetElevation,
@@ -742,7 +820,7 @@ fun LiquidGlassSurface(
     )
 
     val spotlightTarget = when {
-        !isAcrylic -> 0f
+        !useReveal -> 0f
         pressed -> 1f
         pointerActive && interactive -> 0.78f
         hovered || focused -> 0.58f
@@ -757,11 +835,11 @@ fun LiquidGlassSurface(
 
     val depthLiftAlpha by animateFloatAsState(
         targetValue = when {
-            !isAcrylic -> 0f
-            pressed -> 0.14f
-            hovered || focused -> 0.08f
+            !isAcrylic || lightFactor <= 0.02f -> 0f
+            pressed -> 0.14f * lightFactor
+            hovered || focused -> 0.08f * lightFactor
             else -> 0f
-        },
+        }.coerceIn(0f, 0.28f),
         animationSpec = tween(durationMillis = 160),
         label = "acrylic_surface_sheen"
     )
@@ -772,7 +850,7 @@ fun LiquidGlassSurface(
         accentColor
     }
 
-    val pointerModifier = if (isAcrylic && interactive) {
+    val pointerModifier = if (useReveal && interactive) {
         Modifier.pointerInput(Unit) {
             awaitPointerEventScope {
                 while (true) {
@@ -821,14 +899,14 @@ fun LiquidGlassSurface(
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
-                translationY = if (isAcrylic && !reducedMotion && interactive && (hovered || focused) && !pressed) -1.5f else 0f
+                translationY = if (useDepth && interactive && (hovered || focused) && !pressed) -1.5f else 0f
             }
             .then(
                 if (animatedElevation > 0.dp) {
                     Modifier.shadow(
                         elevation = animatedElevation,
                         shape = shape,
-                        ambientColor = activeAccent.copy(alpha = if (isAcrylic) 0.30f else 0.25f),
+                        ambientColor = activeAccent.copy(alpha = if (isAcrylic) (0.30f * lightFactor).coerceIn(0.08f, 0.45f) else 0.25f),
                         spotColor = Color.Black.copy(alpha = if (isDark) 0.44f else 0.24f)
                     )
                 } else Modifier
@@ -839,23 +917,25 @@ fun LiquidGlassSurface(
             .drawWithContent {
                 if (isAcrylic) {
                     // Subtle frosted micro-grain inside acrylic panels prevents banding
-                    drawRect(
-                        brush = AcrylicNoiseCache.brush,
-                        alpha = if (isDark) 0.14f else 0.10f
-                    )
+                    if (tuning.noiseEnabled) {
+                        drawRect(
+                            brush = AcrylicNoiseCache.brush,
+                            alpha = if (isDark) 0.14f else 0.10f
+                        )
+                    }
                     // Dynamic frosted interior sheen during hover / focus / press
                     if (depthLiftAlpha > 0.005f) {
                         drawRect(
                             brush = Brush.verticalGradient(
                                 listOf(
-                                    Color.White.copy(alpha = if (isDark) depthLiftAlpha else depthLiftAlpha * 1.8f),
-                                    activeAccent.copy(alpha = depthLiftAlpha * 0.35f)
+                                    Color.White.copy(alpha = (if (isDark) depthLiftAlpha else depthLiftAlpha * 1.8f).coerceIn(0f, 0.42f)),
+                                    activeAccent.copy(alpha = (depthLiftAlpha * 0.35f).coerceIn(0f, 0.20f))
                                 )
                             )
                         )
                     }
                     // Localized Fluent Reveal glow under pointer / touch
-                    if (spotlightAlpha > 0.01f) {
+                    if (spotlightAlpha > 0.01f && useReveal) {
                         val center = if (pointerOffset != Offset.Unspecified) {
                             pointerOffset
                         } else {
@@ -866,8 +946,8 @@ fun LiquidGlassSurface(
                             brush = Brush.radialGradient(
                                 colors = listOf(
                                     (if (isDark) Color(0xFFD8F0FF) else Color.White)
-                                        .copy(alpha = (if (isDark) 0.16f else 0.36f) * spotlightAlpha),
-                                    activeAccent.copy(alpha = (if (isDark) 0.10f else 0.12f) * spotlightAlpha),
+                                        .copy(alpha = ((if (isDark) 0.16f else 0.36f) * spotlightAlpha * lightFactor).coerceIn(0f, 0.56f)),
+                                    activeAccent.copy(alpha = ((if (isDark) 0.10f else 0.12f) * spotlightAlpha * lightFactor).coerceIn(0f, 0.30f)),
                                     Color.Transparent
                                 ),
                                 center = center,
@@ -880,7 +960,7 @@ fun LiquidGlassSurface(
                 drawContent()
 
                 // Crisp top-lit acrylic rim + pointer-reactive Reveal spotlight border
-                if (isAcrylic && spotlightAlpha > 0.01f) {
+                if (isAcrylic && spotlightAlpha > 0.01f && useReveal) {
                     val center = if (pointerOffset != Offset.Unspecified) {
                         pointerOffset
                     } else {
@@ -893,8 +973,8 @@ fun LiquidGlassSurface(
                         brush = Brush.radialGradient(
                             colors = listOf(
                                 (if (isDark) Color.White else activeAccent)
-                                    .copy(alpha = (if (isDark) 0.85f else 0.65f) * spotlightAlpha),
-                                activeAccent.copy(alpha = 0.42f * spotlightAlpha),
+                                    .copy(alpha = ((if (isDark) 0.85f else 0.65f) * spotlightAlpha * lightFactor).coerceIn(0f, 0.96f)),
+                                activeAccent.copy(alpha = (0.42f * spotlightAlpha * lightFactor).coerceIn(0f, 0.72f)),
                                 Color.Transparent
                             ),
                             center = center,

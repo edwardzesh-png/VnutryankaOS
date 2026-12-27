@@ -20,6 +20,8 @@ import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreException
+import com.google.firebase.firestore.MetadataChanges
+import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.snapshots
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
@@ -28,6 +30,23 @@ import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.tasks.await
+
+enum class CloudSyncConnectionState(val label: String) {
+    LIVE_SERVER("Live · сервер"),
+    LOCAL_CACHE("Локальный кэш"),
+    PENDING_UPLOAD("Ожидает выгрузки"),
+    OFFLINE_PREVIEW("Офлайн-превью"),
+    ERROR("Ошибка Firestore"),
+    CONNECTING("Подключение...")
+}
+
+data class CloudSyncTelemetry(
+    val state: CloudSyncConnectionState = CloudSyncConnectionState.OFFLINE_PREVIEW,
+    val isFromCache: Boolean = false,
+    val hasPendingWrites: Boolean = false,
+    val lastSnapshotAtMs: Long = 0L,
+    val snapshotCount: Int = 0
+)
 
 class LauncherRepository(
     private val db: FirebaseFirestore,
@@ -387,6 +406,72 @@ class LauncherRepository(
         }
     }
 
+    suspend fun upsertCustomTheme(theme: CustomTheme): Result<Unit> {
+        var docPath = "users/unknown/customThemes"
+        return try {
+            val uid = requireUserId()
+            val collection = db.collection("users").document(uid).collection("customThemes")
+            val hasExplicitId = theme.id.isNotBlank()
+            val safeId = if (hasExplicitId) AppMetadataCategorizer.sanitizeFirestoreDocId(theme.id) else ""
+            val ref = if (!hasExplicitId) collection.document() else collection.document(safeId)
+            docPath = ref.path
+            val safeName = theme.name.trim().take(50).ifBlank { "Авторский оттиск" }
+            val safeBg = theme.backgroundHex.take(10).ifBlank { "#F7F5F0" }
+            val safeSurface = theme.surfaceHex.take(10).ifBlank { "#ECE8DF" }
+            val safeInk = theme.inkHex.take(10).ifBlank { "#141316" }
+            val safeAccent = theme.accentHex.take(10).ifBlank { "#2B3440" }
+            val safeShape = theme.iconShape.take(24).ifBlank { "STAMP" }
+            val safeFont = theme.fontKey.take(40).ifBlank { "Playfair Display" }
+            val safeWallpaper = theme.wallpaperPattern.take(40).ifBlank { "StampInk" }
+            val safeStickers = theme.stickerLabels.take(20)
+            val safeTarget = theme.crossPlatformTarget.take(32).ifBlank { "Android" }
+            val existsAlready = if (hasExplicitId) ref.get().await().exists() else false
+            if (!existsAlready) {
+                ref.set(
+                    mapOf(
+                        "userId" to uid,
+                        "name" to safeName,
+                        "darkMode" to theme.darkMode,
+                        "backgroundHex" to safeBg,
+                        "surfaceHex" to safeSurface,
+                        "inkHex" to safeInk,
+                        "accentHex" to safeAccent,
+                        "iconShape" to safeShape,
+                        "fontKey" to safeFont,
+                        "wallpaperPattern" to safeWallpaper,
+                        "stickerLabels" to safeStickers,
+                        "crossPlatformTarget" to safeTarget,
+                        "createdAt" to FieldValue.serverTimestamp(),
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                ).await()
+            } else {
+                ref.update(
+                    mapOf(
+                        "name" to safeName,
+                        "darkMode" to theme.darkMode,
+                        "backgroundHex" to safeBg,
+                        "surfaceHex" to safeSurface,
+                        "inkHex" to safeInk,
+                        "accentHex" to safeAccent,
+                        "iconShape" to safeShape,
+                        "fontKey" to safeFont,
+                        "wallpaperPattern" to safeWallpaper,
+                        "stickerLabels" to safeStickers,
+                        "crossPlatformTarget" to safeTarget,
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                ).await()
+            }
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.WRITE, docPath)
+            Result.failure(e)
+        }
+    }
+
     fun observeWidgets(userId: String): Flow<List<CustomWidget>> = flow {
         val uid = requireUserId()
         check(uid == userId)
@@ -432,6 +517,54 @@ class LauncherRepository(
             throw e
         } catch (e: Exception) {
             handleFirestoreError(e, OperationType.CREATE, docPath)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun upsertCustomWidget(widget: CustomWidget): Result<Unit> {
+        var docPath = "users/unknown/widgets"
+        return try {
+            val uid = requireUserId()
+            val collection = db.collection("users").document(uid).collection("widgets")
+            val hasExplicitId = widget.id.isNotBlank()
+            val safeId = if (hasExplicitId) AppMetadataCategorizer.sanitizeFirestoreDocId(widget.id) else ""
+            val ref = if (!hasExplicitId) collection.document() else collection.document(safeId)
+            docPath = ref.path
+            val existsAlready = if (hasExplicitId) ref.get().await().exists() else false
+            if (!existsAlready) {
+                ref.set(
+                    mapOf(
+                        "userId" to uid,
+                        "title" to widget.title.trim().take(50).ifBlank { "Виджет" },
+                        "widgetType" to widget.widgetType.take(32),
+                        "developerName" to widget.developerName.trim().take(50).ifBlank { "Мастерская" },
+                        "accentHex" to widget.accentHex.take(10),
+                        "bodyText" to widget.bodyText.take(500),
+                        "spanCols" to widget.spanCols.coerceIn(1, 5),
+                        "spanRows" to widget.spanRows.coerceIn(1, 4),
+                        "createdAt" to FieldValue.serverTimestamp(),
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                ).await()
+            } else {
+                ref.update(
+                    mapOf(
+                        "title" to widget.title.trim().take(50).ifBlank { "Виджет" },
+                        "widgetType" to widget.widgetType.take(32),
+                        "developerName" to widget.developerName.trim().take(50).ifBlank { "Мастерская" },
+                        "accentHex" to widget.accentHex.take(10),
+                        "bodyText" to widget.bodyText.take(500),
+                        "spanCols" to widget.spanCols.coerceIn(1, 5),
+                        "spanRows" to widget.spanRows.coerceIn(1, 4),
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                ).await()
+            }
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.WRITE, docPath)
             Result.failure(e)
         }
     }
@@ -540,17 +673,35 @@ class LauncherRepository(
         }
     }
 
-    fun observeBackups(userId: String): Flow<List<CloudBackup>> = flow {
+    fun observeBackups(userId: String): Flow<List<CloudBackup>> =
+        observeBackupsWithTelemetry(userId).map { it.first }
+
+    fun observeBackupsWithTelemetry(userId: String): Flow<Pair<List<CloudBackup>, CloudSyncTelemetry>> = flow {
         val uid = requireUserId()
         check(uid == userId)
         val path = "users/$uid/backups"
         emitAll(
             db.collection("users").document(uid).collection("backups")
-                .snapshots()
+                .orderBy("createdAt", Query.Direction.DESCENDING)
+                .limit(30)
+                .snapshots(MetadataChanges.INCLUDE)
                 .map { snap ->
-                    snap.toObjects(
+                    val items = snap.toObjects(
                         CloudBackup::class.java,
                         DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
+                    )
+                    val meta = snap.metadata
+                    val state = when {
+                        meta.hasPendingWrites() -> CloudSyncConnectionState.PENDING_UPLOAD
+                        meta.isFromCache -> CloudSyncConnectionState.LOCAL_CACHE
+                        else -> CloudSyncConnectionState.LIVE_SERVER
+                    }
+                    items to CloudSyncTelemetry(
+                        state = state,
+                        isFromCache = meta.isFromCache,
+                        hasPendingWrites = meta.hasPendingWrites(),
+                        lastSnapshotAtMs = System.currentTimeMillis(),
+                        snapshotCount = items.size
                     )
                 }
                 .catch { error ->

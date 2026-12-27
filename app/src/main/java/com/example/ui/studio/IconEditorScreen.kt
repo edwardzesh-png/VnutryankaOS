@@ -49,8 +49,10 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -74,19 +76,23 @@ import androidx.compose.ui.unit.sp
 import androidx.core.graphics.drawable.toBitmap
 import com.example.data.local.LocalCachedSettings
 import com.example.data.model.AppIconOverride
+import com.example.data.model.CustomIconShapeOption
 import com.example.data.model.IconBackingStyle
+import com.example.data.model.IconMaskOption
 import com.example.data.model.IconShapeOption
 import com.example.data.model.IconTintMode
 import com.example.data.model.InstalledApp
 import com.example.data.model.LauncherProfile
 import com.example.data.model.ThemeCatalog
 import com.example.data.model.parseHexColor
+import com.example.ui.launcher.IconPackModifierHelper
 import com.example.ui.launcher.MetroOptionTileChip
 import com.example.ui.launcher.VisualIconFilterRow
 import com.example.ui.launcher.VisualIconShapeRow
+import com.example.ui.launcher.iconPackMaskOverlay
 import com.example.ui.launcher.lumiaGradientBrush
 import com.example.ui.launcher.resolveBitmapColorFilter
-import com.example.ui.launcher.resolveComposeIconShape
+import com.example.ui.launcher.resolveExtendedIconShape
 import com.example.ui.theme.LiquidGlassIconBadge
 import com.example.ui.theme.LiquidGlassPillButton
 import com.example.ui.theme.LiquidGlassSurface
@@ -131,10 +137,14 @@ fun IconEditorScreen(
 
     var selectedTab by remember { mutableIntStateOf(0) } // 0 = Global Pack, 1 = Per-App Overrides
     var searchQuery by remember { mutableStateOf("") }
+    var showOnlyModified by remember { mutableStateOf(false) }
     var selectedPackage by remember(installedApps) { mutableStateOf(installedApps.firstOrNull()?.packageName ?: "") }
 
     val selectedApp = installedApps.firstOrNull { it.packageName == selectedPackage } ?: installedApps.firstOrNull()
     val existingOverride = selectedApp?.let { metro.iconOverrides[it.packageName] }
+    val customizedCount = remember(metro.iconOverrides) {
+        IconPackModifierHelper.countCustomizedOverrides(metro.iconOverrides)
+    }
 
     var draftLabel by remember(selectedPackage, existingOverride) {
         mutableStateOf(existingOverride?.customLabel ?: "")
@@ -147,6 +157,18 @@ fun IconEditorScreen(
     }
     var draftCustomImagePath by remember(selectedPackage, existingOverride) {
         mutableStateOf(existingOverride?.customImagePath ?: "")
+    }
+    var draftShape by remember(selectedPackage, existingOverride) {
+        mutableStateOf(existingOverride?.customShape ?: "")
+    }
+    var draftMask by remember(selectedPackage, existingOverride) {
+        mutableStateOf(existingOverride?.customMask ?: "")
+    }
+    var draftMaskIntensity by remember(selectedPackage, existingOverride) {
+        mutableFloatStateOf(existingOverride?.clampedMaskIntensity() ?: AppIconOverride.DEFAULT_MASK_INTENSITY)
+    }
+    var draftPaddingDp by remember(selectedPackage, existingOverride) {
+        mutableIntStateOf(existingOverride?.customPaddingDp ?: AppIconOverride.INHERIT_PADDING_DP)
     }
 
     val customIconPicker = rememberLauncherForActivityResult(
@@ -164,7 +186,11 @@ fun IconEditorScreen(
                             customLabel = draftLabel.trim(),
                             tintHex = draftTintHex,
                             badgeText = draftBadge.trim().take(6),
-                            customImagePath = savedPath
+                            customImagePath = savedPath,
+                            customShape = draftShape,
+                            customMask = draftMask,
+                            maskIntensity = draftMaskIntensity,
+                            customPaddingDp = draftPaddingDp
                         )
                     )
                 }
@@ -395,8 +421,17 @@ fun IconEditorScreen(
                                     }
                                     item {
                                         MetroOptionTileChip(
+                                            selected = customizedCount > 0,
+                                            label = "Индивидуальные: $customizedCount",
+                                            cornerDp = cornerDp,
+                                            onClick = { selectedTab = 1 },
+                                            modifier = Modifier.testTag("icon_batch_open_individual")
+                                        )
+                                    }
+                                    item {
+                                        MetroOptionTileChip(
                                             selected = false,
-                                            label = "Сбросить штучные (${metro.iconOverrides.size})",
+                                            label = "Сбросить штучные ($customizedCount)",
                                             cornerDp = cornerDp,
                                             onClick = onClearAllOverrides,
                                             modifier = Modifier.testTag("icon_batch_reset_overrides")
@@ -483,6 +518,7 @@ fun IconEditorScreen(
                                         val selected = metro.iconBorderHex.equals(hex, ignoreCase = true)
                                         Box(
                                             modifier = Modifier
+                                                .minimumInteractiveComponentSize()
                                                 .size(30.dp)
                                                 .clip(CircleShape)
                                                 .background(parseHexColor(hex))
@@ -517,21 +553,41 @@ fun IconEditorScreen(
                         }
                     }
                 } else {
-                    // Per-App Custom Icons & Badges
+                    // Per-App Custom Icons, Shapes & Masks
                     item {
-                        OutlinedTextField(
-                            value = searchQuery,
-                            onValueChange = { searchQuery = it },
-                            placeholder = { Text("Найти приложение для смены значка...") },
-                            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                            singleLine = true,
-                            shape = RoundedCornerShape(cornerDp.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        )
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedTextField(
+                                value = searchQuery,
+                                onValueChange = { searchQuery = it },
+                                placeholder = { Text("Найти приложение для смены формы и маски...") },
+                                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                                singleLine = true,
+                                shape = RoundedCornerShape(cornerDp.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                MetroOptionTileChip(
+                                    selected = !showOnlyModified,
+                                    label = "Все (${installedApps.size})",
+                                    cornerDp = cornerDp,
+                                    onClick = { showOnlyModified = false },
+                                    modifier = Modifier.testTag("icon_override_filter_all")
+                                )
+                                MetroOptionTileChip(
+                                    selected = showOnlyModified,
+                                    label = "Изменённые ($customizedCount)",
+                                    cornerDp = cornerDp,
+                                    onClick = { showOnlyModified = true },
+                                    modifier = Modifier.testTag("icon_override_filter_modified")
+                                )
+                            }
+                        }
                     }
 
-                    val filteredApps = installedApps.filter {
-                        searchQuery.isBlank() || it.label.contains(searchQuery, ignoreCase = true)
+                    val filteredApps = installedApps.filter { app ->
+                        val matchesQuery = searchQuery.isBlank() || app.label.contains(searchQuery, ignoreCase = true)
+                        val matchesModified = !showOnlyModified || (metro.iconOverrides[app.packageName]?.hasAnyCustomization() == true)
+                        matchesQuery && matchesModified
                     }.take(30)
 
                     item {
@@ -586,7 +642,24 @@ fun IconEditorScreen(
                                 modifier = Modifier.fillMaxWidth().testTag("icon_override_editor_card"),
                                 contentPadding = PaddingValues(14.dp)
                             ) {
-                                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    val draftAccent = remember(draftTintHex, atelier.accent) {
+                                        if (draftTintHex.isNotBlank()) parseHexColor(draftTintHex, atelier.accent) else atelier.accent
+                                    }
+                                    val draftShapeOption = CustomIconShapeOption.fromRaw(draftShape)
+                                    val draftMaskOption = IconMaskOption.fromRaw(draftMask)
+                                    val draftOverride = AppIconOverride(
+                                        packageName = selectedApp.packageName,
+                                        customLabel = draftLabel,
+                                        tintHex = draftTintHex,
+                                        badgeText = draftBadge,
+                                        customImagePath = draftCustomImagePath,
+                                        customShape = draftShape,
+                                        customMask = draftMask,
+                                        maskIntensity = draftMaskIntensity,
+                                        customPaddingDp = draftPaddingDp
+                                    )
+
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                         StyledAppIconBadge(
                                             app = selectedApp,
@@ -598,19 +671,94 @@ fun IconEditorScreen(
                                             borderHex = metro.iconBorderHex,
                                             paddingDp = metro.iconPaddingDp,
                                             shadowEnabled = metro.iconShadowEnabled,
-                                            iconScale = 1.05f,
-                                            override = AppIconOverride(
-                                                packageName = selectedApp.packageName,
-                                                customLabel = draftLabel,
-                                                tintHex = draftTintHex,
-                                                badgeText = draftBadge,
-                                                customImagePath = draftCustomImagePath
-                                            )
+                                            iconScale = 1.12f,
+                                            override = draftOverride
                                         )
-                                        Column(modifier = Modifier.weight(1f)) {
+                                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                             Text(selectedApp.label, style = MaterialTheme.typography.titleMedium, color = atelier.ink, fontWeight = FontWeight.Bold)
                                             Text(selectedApp.packageName, style = MaterialTheme.typography.labelSmall, color = atelier.ink.copy(alpha = 0.6f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            Text(
+                                                text = "${draftShapeOption.label} · ${draftMaskOption.label}",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = atelier.primary,
+                                                fontWeight = FontWeight.SemiBold
+                                            )
                                         }
+                                    }
+
+                                    Text("Быстрые комбинации формы и маски:", style = MaterialTheme.typography.labelLarge, color = atelier.ink)
+                                    PerAppModifierPresetRow(
+                                        selectedShapeKey = draftShape,
+                                        selectedMaskKey = draftMask,
+                                        onApplyPreset = { preset ->
+                                            draftShape = preset.shape.toOverrideKey()
+                                            draftMask = preset.mask.toOverrideKey()
+                                            draftMaskIntensity = preset.maskIntensity
+                                            draftPaddingDp = preset.paddingDp
+                                        }
+                                    )
+
+                                    Text("Форма значка (${draftShapeOption.label}):", style = MaterialTheme.typography.labelLarge, color = atelier.ink)
+                                    PerAppShapePickerRow(
+                                        globalShape = activeShape,
+                                        selectedShapeKey = draftShape,
+                                        accentColor = draftAccent,
+                                        onSelectShape = { draftShape = it.toOverrideKey() }
+                                    )
+
+                                    Text("Маска и оптический эффект (${draftMaskOption.label}):", style = MaterialTheme.typography.labelLarge, color = atelier.ink)
+                                    Text(draftMaskOption.hint, style = MaterialTheme.typography.labelSmall, color = atelier.ink.copy(alpha = 0.66f))
+                                    PerAppMaskPickerRow(
+                                        globalShape = activeShape,
+                                        selectedShapeKey = draftShape,
+                                        selectedMaskKey = draftMask,
+                                        maskIntensity = draftMaskIntensity,
+                                        accentColor = draftAccent,
+                                        onSelectMask = { draftMask = it.toOverrideKey() }
+                                    )
+
+                                    if (draftMaskOption != IconMaskOption.NONE) {
+                                        Column {
+                                            Text(
+                                                text = "Сила маски: ${(draftMaskIntensity * 100).toInt()}%",
+                                                style = MaterialTheme.typography.labelLarge,
+                                                color = atelier.ink
+                                            )
+                                            Slider(
+                                                value = draftMaskIntensity,
+                                                valueRange = 0.15f..1.0f,
+                                                onValueChange = { draftMaskIntensity = it },
+                                                modifier = Modifier.testTag("icon_override_mask_slider")
+                                            )
+                                        }
+                                    }
+
+                                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text(
+                                                text = if (draftPaddingDp < 0) "Отступ внутри: по теме (${metro.iconPaddingDp}dp)" else "Отступ внутри: ${draftPaddingDp}dp",
+                                                style = MaterialTheme.typography.labelLarge,
+                                                color = atelier.ink
+                                            )
+                                            if (draftPaddingDp >= 0) {
+                                                MetroOptionTileChip(
+                                                    selected = false,
+                                                    label = "По теме",
+                                                    cornerDp = cornerDp,
+                                                    onClick = { draftPaddingDp = AppIconOverride.INHERIT_PADDING_DP }
+                                                )
+                                            }
+                                        }
+                                        Slider(
+                                            value = (if (draftPaddingDp < 0) metro.iconPaddingDp else draftPaddingDp).toFloat(),
+                                            valueRange = AppIconOverride.MIN_PADDING_DP.toFloat()..AppIconOverride.MAX_PADDING_DP.toFloat(),
+                                            onValueChange = { draftPaddingDp = it.toInt() },
+                                            modifier = Modifier.testTag("icon_override_padding_slider")
+                                        )
                                     }
 
                                     OutlinedTextField(
@@ -644,6 +792,7 @@ fun IconEditorScreen(
                                             val chosen = draftTintHex.equals(hex, ignoreCase = true)
                                             Box(
                                                 modifier = Modifier
+                                                    .minimumInteractiveComponentSize()
                                                     .size(30.dp)
                                                     .clip(CircleShape)
                                                     .background(parseHexColor(hex))
@@ -687,17 +836,7 @@ fun IconEditorScreen(
                                             icon = Icons.Default.Check,
                                             primary = true,
                                             height = 48.dp,
-                                            onClick = {
-                                                onSaveAppOverride(
-                                                    AppIconOverride(
-                                                        packageName = selectedApp.packageName,
-                                                        customLabel = draftLabel.trim(),
-                                                        tintHex = draftTintHex,
-                                                        badgeText = draftBadge.trim().take(6),
-                                                        customImagePath = draftCustomImagePath
-                                                    )
-                                                )
-                                            },
+                                            onClick = { onSaveAppOverride(draftOverride) },
                                             modifier = Modifier.weight(1f).testTag("save_app_icon_override")
                                         )
                                         LiquidGlassIconBadge(
@@ -708,6 +847,10 @@ fun IconEditorScreen(
                                                 draftBadge = ""
                                                 draftTintHex = ""
                                                 draftCustomImagePath = ""
+                                                draftShape = ""
+                                                draftMask = ""
+                                                draftMaskIntensity = AppIconOverride.DEFAULT_MASK_INTENSITY
+                                                draftPaddingDp = AppIconOverride.INHERIT_PADDING_DP
                                                 onRemoveAppOverride(selectedApp.packageName)
                                             },
                                             size = 48.dp
@@ -739,7 +882,10 @@ fun StyledAppIconBadge(
     modifier: Modifier = Modifier
 ) {
     val atelier = LocalAtelierColors.current
-    val shape = resolveComposeIconShape(iconShape)
+    val shape = resolveExtendedIconShape(override?.customShape, iconShape)
+    val effectiveMask = override?.resolvedMask() ?: IconMaskOption.NONE
+    val effectiveMaskIntensity = override?.clampedMaskIntensity() ?: AppIconOverride.DEFAULT_MASK_INTENSITY
+    val effectivePaddingDp = override?.resolvedPaddingDp(paddingDp) ?: paddingDp
     val customBitmap = remember(override?.customImagePath) {
         val path = override?.customImagePath.orEmpty()
         if (path.isNotBlank() && File(path).exists()) {
@@ -768,7 +914,7 @@ fun StyledAppIconBadge(
     }
     val borderColor = if (borderHex.isNotBlank()) parseHexColor(borderHex, atelier.ink) else atelier.ink.copy(alpha = 0.45f)
     val outerSize = (54f * iconScale).coerceIn(38f, 70f).dp
-    val innerSize = (outerSize - (paddingDp * 2).dp).coerceAtLeast(22.dp)
+    val innerSize = (outerSize - (effectivePaddingDp * 2).dp).coerceAtLeast(22.dp)
     val label = override?.customLabel?.ifBlank { null } ?: fallbackLabel
 
     Column(
@@ -782,6 +928,13 @@ fun StyledAppIconBadge(
                     .then(if (shadowEnabled) Modifier.shadow(4.dp, shape) else Modifier)
                     .clip(shape)
                     .background(backingBrush)
+                    .iconPackMaskOverlay(
+                        mask = effectiveMask,
+                        shape = shape,
+                        accentColor = accentColor,
+                        inkColor = atelier.ink,
+                        intensity = effectiveMaskIntensity
+                    )
                     .then(
                         if (borderDp > 0f) Modifier.border(borderDp.dp, borderColor, shape)
                         else Modifier

@@ -31,7 +31,8 @@ enum class IconShapeOption(val label: String) {
 enum class DesktopLayoutMode(val label: String) {
     LUMIA_TILES("Плитки Lumia"),
     MATERIAL_SCREEN("Экран Material"),
-    WIN_DESKTOP("Рабочий стол Win");
+    WIN_DESKTOP("Рабочий стол Win"),
+    WIN11_PHONE("Win11 / WinPhone");
 
     companion object {
         fun fromRaw(raw: String): DesktopLayoutMode =
@@ -39,11 +40,27 @@ enum class DesktopLayoutMode(val label: String) {
     }
 }
 
+enum class TaskbarAlignment(val label: String) {
+    LEFT("Слева"),
+    CENTER("По центру");
+
+    companion object {
+        fun fromRaw(raw: String?): TaskbarAlignment =
+            entries.firstOrNull { it.name == raw } ?: CENTER
+    }
+}
+
 enum class MetroTileSize(val cols: Int, val rows: Int, val label: String) {
     SMALL(1, 1, "1×1 Малая"),
     WIDE_STRIP(2, 1, "2×1 Полоса"),
     MEDIUM(2, 2, "2×2 Средняя"),
-    WIDE(4, 2, "4×2 Широкая");
+    WIDE(4, 2, "4×2 Широкая"),
+    LARGE(4, 4, "4×4 Большая");
+
+    fun nextSize(): MetroTileSize {
+        val all = entries
+        return all[(ordinal + 1) % all.size]
+    }
 
     companion object {
         fun fromRaw(raw: String?): MetroTileSize =
@@ -351,13 +368,104 @@ enum class IconBackingStyle(val label: String, val hint: String) {
     }
 }
 
+enum class CustomIconShapeOption(val label: String) {
+    GLOBAL("По теме"),
+    STAMP("Штамп"),
+    CIRCLE("Круг"),
+    SQUIRCLE("Сквиркл"),
+    SQUARE("Квадрат"),
+    TEARDROP("Капля"),
+    HEXAGON("Гексагон"),
+    DIAMOND("Ромб"),
+    OCTAGON("Октагон"),
+    ARCH("Арка"),
+    PILL("Капсула");
+
+    fun toOverrideKey(): String = if (this == GLOBAL) "" else name
+
+    companion object {
+        fun fromRaw(raw: String?): CustomIconShapeOption {
+            if (raw.isNullOrBlank()) return GLOBAL
+            return entries.firstOrNull { it.name.equals(raw, ignoreCase = true) } ?: GLOBAL
+        }
+    }
+}
+
+enum class IconMaskOption(val label: String, val hint: String) {
+    NONE("Без маски", "Чистый контур без наложения"),
+    SOFT_RING("Тонкое кольцо", "Деликатный внутренний кант по форме"),
+    DOUBLE_FRAME("Двойная рамка", "Внешняя и внутренняя графичные линии"),
+    FROST_GLOSS("Глянцевый блик", "Оптический световой блик Liquid Glass"),
+    VIGNETTE_DEPTH("Глубина линзы", "Мягкое затемнение краёв под стекло"),
+    STAMP_CUT("Штамп-перфорация", "Пунктирный вырез типографской марки"),
+    DOT_HALFTONE("Полутон", "Рисографическая сетка точек по углам"),
+    GLASS_RIM("Световая кромка", "Яркая верхняя грань и отблеск снизу");
+
+    fun toOverrideKey(): String = if (this == NONE) "" else name
+
+    companion object {
+        fun fromRaw(raw: String?): IconMaskOption {
+            if (raw.isNullOrBlank()) return NONE
+            return entries.firstOrNull { it.name.equals(raw, ignoreCase = true) } ?: NONE
+        }
+    }
+}
+
 data class AppIconOverride(
     val packageName: String,
     val customLabel: String = "",
     val badgeText: String = "",
     val tintHex: String = "",
-    val customImagePath: String = ""
-)
+    val customImagePath: String = "",
+    val customShape: String = "",
+    val customMask: String = "",
+    val maskIntensity: Float = DEFAULT_MASK_INTENSITY,
+    val customPaddingDp: Int = INHERIT_PADDING_DP
+) {
+    fun resolvedShapeKey(globalShape: IconShapeOption): String {
+        val parsed = CustomIconShapeOption.fromRaw(customShape)
+        return if (parsed == CustomIconShapeOption.GLOBAL) globalShape.name else parsed.name
+    }
+
+    fun resolvedShapeOption(): CustomIconShapeOption = CustomIconShapeOption.fromRaw(customShape)
+
+    fun resolvedMask(): IconMaskOption = IconMaskOption.fromRaw(customMask)
+
+    fun clampedMaskIntensity(): Float = maskIntensity.coerceIn(0f, 1f)
+
+    fun resolvedPaddingDp(globalPaddingDp: Int): Int {
+        return if (customPaddingDp < 0) globalPaddingDp.coerceIn(MIN_PADDING_DP, MAX_PADDING_DP)
+        else customPaddingDp.coerceIn(MIN_PADDING_DP, MAX_PADDING_DP)
+    }
+
+    fun hasAnyCustomization(): Boolean {
+        return customLabel.isNotBlank() ||
+            badgeText.isNotBlank() ||
+            tintHex.isNotBlank() ||
+            customImagePath.isNotBlank() ||
+            CustomIconShapeOption.fromRaw(customShape) != CustomIconShapeOption.GLOBAL ||
+            IconMaskOption.fromRaw(customMask) != IconMaskOption.NONE ||
+            customPaddingDp >= 0
+    }
+
+    fun sanitized(): AppIconOverride = copy(
+        customLabel = customLabel.trim(),
+        badgeText = badgeText.trim().take(6),
+        tintHex = tintHex.trim(),
+        customImagePath = customImagePath.trim(),
+        customShape = CustomIconShapeOption.fromRaw(customShape).toOverrideKey(),
+        customMask = IconMaskOption.fromRaw(customMask).toOverrideKey(),
+        maskIntensity = clampedMaskIntensity(),
+        customPaddingDp = if (customPaddingDp < 0) INHERIT_PADDING_DP else customPaddingDp.coerceIn(MIN_PADDING_DP, MAX_PADDING_DP)
+    )
+
+    companion object {
+        const val DEFAULT_MASK_INTENSITY = 0.75f
+        const val INHERIT_PADDING_DP = -1
+        const val MIN_PADDING_DP = 0
+        const val MAX_PADDING_DP = 14
+    }
+}
 
 enum class HapticProfile(val label: String, val hint: String) {
     NONE("Отключено", "Без тактильного отклика при касании"),

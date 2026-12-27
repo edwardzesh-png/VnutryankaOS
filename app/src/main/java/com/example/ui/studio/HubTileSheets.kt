@@ -111,7 +111,14 @@ fun HubTilePickerSheetContent(
     onSetCustomPaletteColors: (accentHex: String?, backgroundHex: String?, surfaceHex: String?, inkHex: String?) -> Unit,
     onUpdateGesture: (String, String) -> Unit,
     onNavigateToPhotoStudio: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    particleConfig: com.example.ui.wallpaper.ParticleWallpaperConfig = metro.toParticleWallpaperConfig(),
+    hasCustomPhotoWallpaper: Boolean = false,
+    onSelectParticlePreset: (com.example.ui.wallpaper.ParticleWallpaperPreset) -> Unit = {},
+    onPreviewParticleConfig: (com.example.ui.wallpaper.ParticleWallpaperConfig) -> Unit = {},
+    onCommitParticleConfig: (com.example.ui.wallpaper.ParticleWallpaperConfig) -> Unit = {},
+    onResetParticleConfig: () -> Unit = {},
+    onClearCustomPhotoWallpaper: () -> Unit = {}
 ) {
     val atelier = LocalAtelierColors.current
     val activeAccent = if (atelier.accent == Color.Unspecified) LiquidGlassDefaults.SignatureCobalt else atelier.accent
@@ -275,6 +282,17 @@ fun HubTilePickerSheetContent(
                         }
                     }
                 }
+                com.example.ui.wallpaper.ParticleWallpaperSettingsCard(
+                    config = particleConfig,
+                    gpuSaverMode = profile.gpuSaverMode,
+                    hasCustomPhotoWallpaper = hasCustomPhotoWallpaper,
+                    onSelectPreset = onSelectParticlePreset,
+                    onPreviewConfig = onPreviewParticleConfig,
+                    onCommitConfig = onCommitParticleConfig,
+                    onResetConfig = onResetParticleConfig,
+                    onClearCustomPhoto = onClearCustomPhotoWallpaper,
+                    compact = true
+                )
                 MetroButtonTooltipBox(
                     tooltipTitle = "Свои фотообои",
                     tooltipText = "Открывает Фотостудию для загрузки снимка из галереи и наложения фильтров"

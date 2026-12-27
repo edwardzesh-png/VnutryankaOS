@@ -288,6 +288,7 @@ private fun AuthenticatedLauncherApp(
     val widgetsState by launcherViewModel.widgetsState.collectAsStateWithLifecycle()
     val extensionsState by launcherViewModel.extensionsState.collectAsStateWithLifecycle()
     val backupsState by launcherViewModel.backupsState.collectAsStateWithLifecycle()
+    val syncTelemetry by launcherViewModel.syncTelemetry.collectAsStateWithLifecycle()
     val installedApps by launcherViewModel.installedApps.collectAsStateWithLifecycle()
     val systemWidgets by launcherViewModel.systemWidgets.collectAsStateWithLifecycle()
     val destination by launcherViewModel.destination.collectAsStateWithLifecycle()
@@ -295,12 +296,18 @@ private fun AuthenticatedLauncherApp(
     val activeStickers by launcherViewModel.activeStickers.collectAsStateWithLifecycle()
     val customWallpaperPath by launcherViewModel.customWallpaperUri.collectAsStateWithLifecycle()
     val metroSettings by launcherViewModel.metroSettings.collectAsStateWithLifecycle()
+    val liveAcrylicTuning by launcherViewModel.liveAcrylicTuning.collectAsStateWithLifecycle()
+    val effectiveAcrylicTuning = liveAcrylicTuning ?: metroSettings.toAcrylicTuningConfig()
+    val liveParticleConfig by launcherViewModel.liveParticleConfig.collectAsStateWithLifecycle()
+    val effectiveParticleConfig = liveParticleConfig ?: metroSettings.toParticleWallpaperConfig()
+    val hasCustomPhotoWallpaper = !customWallpaperPath.isNullOrBlank()
     val pendingSystemAppTab by launcherViewModel.pendingSystemAppTab.collectAsStateWithLifecycle()
     val undoCount by launcherViewModel.undoCount.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var sessionLocked by rememberSaveable(currentUserId) { mutableStateOf(initialLockRequired) }
 
     LaunchedEffect(Unit) {
+        launcherViewModel.attachAppContext(context)
         launcherViewModel.applySmartFocusIfNeeded(context)
     }
 
@@ -315,6 +322,9 @@ private fun AuthenticatedLauncherApp(
         fontStyle = metroSettings.fontFamilyKey.ifBlank { rawProfile.fontStyle },
         iconShape = metroSettings.iconShape.ifBlank { rawProfile.iconShape }
     )
+    LaunchedEffect(currentUserId, profile.activeThemeId) {
+        launcherViewModel.maybeRunAutoBackup(context, profile)
+    }
     val activeBuiltIn = ThemeCatalog.byId(profile.activeThemeId)
 
     VnutryankaTheme(
@@ -327,7 +337,8 @@ private fun AuthenticatedLauncherApp(
         customInkHex = metroSettings.customInkHex,
         fontKey = profile.fontStyle,
         studioStyleId = metroSettings.studioStyleId,
-        studioChromePaletteId = metroSettings.studioChromePaletteId
+        studioChromePaletteId = metroSettings.studioChromePaletteId,
+        acrylicTuning = effectiveAcrylicTuning
     ) {
         VnutryankaNavigationShell(
             currentDestination = destination,
@@ -373,6 +384,8 @@ private fun AuthenticatedLauncherApp(
                 },
                 onDeleteFolder = { id -> launcherViewModel.deleteFolder(id) },
                 onToggleFolderVault = { folderId, locked -> launcherViewModel.setFolderVaultLocked(folderId, locked) },
+                onRecordPinFailure = { launcherViewModel.recordPinFailure() },
+                onResetPinFailures = { launcherViewModel.resetPinFailures() },
                 onSetFocusProfileMode = { mode -> launcherViewModel.setFocusProfileMode(mode, context) },
                 onRemoveBoundAppWidget = { widgetId -> launcherViewModel.removeBoundAppWidgetId(widgetId, context) },
                 onAddCustomWidget = { title, type, dev, accent, body, cols, rows ->
@@ -420,7 +433,35 @@ private fun AuthenticatedLauncherApp(
                 onReassignAppCategory = { app, category -> launcherViewModel.reassignAppCategory(app, category) },
                 onTogglePinnedRailApp = { pkg -> launcherViewModel.togglePinnedRailApp(pkg) },
                 onMovePinnedRailApp = { pkg, delta -> launcherViewModel.movePinnedRailApp(pkg, delta) },
-                onSetPinnedRailPackages = { pkgs -> launcherViewModel.setPinnedRailPackages(pkgs) }
+                onSetPinnedRailPackages = { pkgs -> launcherViewModel.setPinnedRailPackages(pkgs) },
+                onSetTaskbarColorHex = { hex -> launcherViewModel.setTaskbarColorHex(hex) },
+                onSetHideTaskbarIcons = { hide -> launcherViewModel.setHideTaskbarIcons(hide) },
+                onSetEnableStartMenu = { enabled -> launcherViewModel.setEnableStartMenu(enabled) },
+                onSetTaskbarAlignment = { align -> launcherViewModel.setTaskbarAlignment(align) },
+                onSetTaskbarAcrylicEnabled = { enabled -> launcherViewModel.setTaskbarAcrylicEnabled(enabled) },
+                onSetTaskbarOpacity = { opacity -> launcherViewModel.setTaskbarOpacity(opacity) },
+                onSetTaskbarCompact = { compact -> launcherViewModel.setTaskbarCompact(compact) },
+                onSetTaskbarShowLabels = { show -> launcherViewModel.setTaskbarShowLabels(show) },
+                onSaveWin11TileOrder = { keys -> launcherViewModel.saveWin11TileOrder(keys) },
+                onResetWin11TileOrder = { launcherViewModel.resetWin11TileOrder() },
+                backupsState = backupsState,
+                syncTelemetry = syncTelemetry,
+                customThemesCount = (customThemesState as? UiState.Success)?.data?.size ?: 0,
+                widgetsCount = (widgetsState as? UiState.Success)?.data?.size ?: 0,
+                onCreateBackup = { label -> launcherViewModel.createCloudBackup(label, profile) },
+                onRestoreBackup = { backup -> launcherViewModel.restoreCloudBackup(backup) },
+                onDeleteBackup = { id -> launcherViewModel.deleteBackup(id) },
+                onUpdateBackupToggles = { auto, themes, layout, folders, wifi ->
+                    launcherViewModel.updateBackupToggles(
+                        autoBackup = auto,
+                        backupThemes = themes,
+                        backupLayout = layout,
+                        backupFolders = folders,
+                        wifiOnly = wifi
+                    )
+                },
+                onRetrySync = { launcherViewModel.retryBackupsSync() },
+                particleConfig = effectiveParticleConfig
             )
 
             StudioDestination.HUB -> CustomizationHubScreen(
@@ -457,7 +498,14 @@ private fun AuthenticatedLauncherApp(
                 onToggleDarkMode = { launcherViewModel.toggleDarkMode(profile.darkMode) },
                 onSelectStudioStyle = { style -> launcherViewModel.applyStudioDesign2Variant(style) },
                 onSelectChromePalette = { paletteId -> launcherViewModel.applyStudioChromePalette(paletteId) },
-                onResetStudioDesign2 = { launcherViewModel.resetStudioDesign2Override() }
+                onResetStudioDesign2 = { launcherViewModel.resetStudioDesign2Override() },
+                particleConfig = effectiveParticleConfig,
+                hasCustomPhotoWallpaper = hasCustomPhotoWallpaper,
+                onSelectParticlePreset = { preset -> launcherViewModel.setParticleWallpaperPreset(preset) },
+                onPreviewParticleConfig = { cfg -> launcherViewModel.previewParticleConfig(cfg) },
+                onCommitParticleConfig = { cfg -> launcherViewModel.commitParticleConfig(cfg) },
+                onResetParticleConfig = { launcherViewModel.resetParticleConfig() },
+                onClearCustomPhotoWallpaper = { launcherViewModel.clearCustomWallpaper() }
             )
 
             StudioDestination.THEMES -> ThemesManagerScreen(
@@ -490,7 +538,18 @@ private fun AuthenticatedLauncherApp(
                 onNotify = { msg -> launcherViewModel.postBanner(msg) },
                 onSelectStudioStyle = { style -> launcherViewModel.applyStudioDesign2Variant(style) },
                 onSelectChromePalette = { paletteId -> launcherViewModel.applyStudioChromePalette(paletteId) },
-                onResetStudioDesign2 = { launcherViewModel.resetStudioDesign2Override() }
+                onResetStudioDesign2 = { launcherViewModel.resetStudioDesign2Override() },
+                acrylicTuning = effectiveAcrylicTuning,
+                onPreviewAcrylicTuning = { config -> launcherViewModel.previewAcrylicTuning(config) },
+                onCommitAcrylicTuning = { config -> launcherViewModel.commitAcrylicTuning(config) },
+                onResetAcrylicTuning = { launcherViewModel.resetAcrylicTuning() },
+                particleConfig = effectiveParticleConfig,
+                hasCustomPhotoWallpaper = hasCustomPhotoWallpaper,
+                onSelectParticlePreset = { preset -> launcherViewModel.setParticleWallpaperPreset(preset) },
+                onPreviewParticleConfig = { cfg -> launcherViewModel.previewParticleConfig(cfg) },
+                onCommitParticleConfig = { cfg -> launcherViewModel.commitParticleConfig(cfg) },
+                onResetParticleConfig = { launcherViewModel.resetParticleConfig() },
+                onClearCustomPhotoWallpaper = { launcherViewModel.clearCustomWallpaper() }
             )
 
             StudioDestination.THEME_EDITOR -> ThemeAndWidgetsEditorScreen(
@@ -638,6 +697,11 @@ private fun AuthenticatedLauncherApp(
                 onSetTaskbarColorHex = { hex -> launcherViewModel.setTaskbarColorHex(hex) },
                 onSetHideTaskbarIcons = { hide -> launcherViewModel.setHideTaskbarIcons(hide) },
                 onSetEnableStartMenu = { enabled -> launcherViewModel.setEnableStartMenu(enabled) },
+                onSetTaskbarAlignment = { align -> launcherViewModel.setTaskbarAlignment(align) },
+                onSetTaskbarAcrylicEnabled = { enabled -> launcherViewModel.setTaskbarAcrylicEnabled(enabled) },
+                onSetTaskbarOpacity = { opacity -> launcherViewModel.setTaskbarOpacity(opacity) },
+                onSetTaskbarCompact = { compact -> launcherViewModel.setTaskbarCompact(compact) },
+                onSetTaskbarShowLabels = { show -> launcherViewModel.setTaskbarShowLabels(show) },
                 onSetMotionEffectEnabled = { enabled -> launcherViewModel.setMotionEffectEnabled(enabled) },
                 onSetLiveTileFlipEnabled = { enabled -> launcherViewModel.setLiveTileFlipEnabled(enabled) },
                 onSetParallaxEnabled = { enabled -> launcherViewModel.setParallaxEnabled(enabled) },
@@ -665,7 +729,14 @@ private fun AuthenticatedLauncherApp(
                 onDeleteBackup = { id -> launcherViewModel.deleteBackup(id) },
                 onUpdateBackupToggles = { auto, themes, layout, folders, wifi ->
                     launcherViewModel.updateBackupToggles(auto, themes, layout, folders, wifi)
-                }
+                },
+                particleConfig = effectiveParticleConfig,
+                hasCustomPhotoWallpaper = hasCustomPhotoWallpaper,
+                onSelectParticlePreset = { preset -> launcherViewModel.setParticleWallpaperPreset(preset) },
+                onPreviewParticleConfig = { cfg -> launcherViewModel.previewParticleConfig(cfg) },
+                onCommitParticleConfig = { cfg -> launcherViewModel.commitParticleConfig(cfg) },
+                onResetParticleConfig = { launcherViewModel.resetParticleConfig() },
+                onClearCustomPhotoWallpaper = { launcherViewModel.clearCustomWallpaper() }
             )
 
             StudioDestination.SYSTEM_APPS -> ThemedSystemAppsScreen(
@@ -704,7 +775,9 @@ private fun AuthenticatedLauncherApp(
             LiquidGlassLockScreen(
                 profile = profile,
                 metro = metroSettings,
-                onUnlock = { sessionLocked = false }
+                onUnlock = { sessionLocked = false },
+                onRecordPinFailure = { launcherViewModel.recordPinFailure() },
+                onResetPinFailures = { launcherViewModel.resetPinFailures() }
             )
         }
     }

@@ -154,6 +154,7 @@ fun ThemedSystemAppsScreen(
     val cornerDp = when (layoutMode) {
         DesktopLayoutMode.LUMIA_TILES -> metro.tileCornerDp.coerceAtLeast(2)
         DesktopLayoutMode.WIN_DESKTOP -> 6
+        DesktopLayoutMode.WIN11_PHONE -> 14
         DesktopLayoutMode.MATERIAL_SCREEN -> 18
     }
 

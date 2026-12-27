@@ -43,6 +43,7 @@ fun VnutryankaTheme(
     fontKey: String = theme.defaultFontKey,
     studioStyleId: String? = null,
     studioChromePaletteId: String? = null,
+    acrylicTuning: AcrylicTuningConfig = AcrylicTuningConfig(),
     content: @Composable () -> Unit
 ) {
     val studioTokens = StudioDesignCatalog.resolveTokens(
@@ -211,7 +212,8 @@ fun VnutryankaTheme(
     CompositionLocalProvider(
         LocalAtelierColors provides atelierColors,
         LocalStudioTokens provides resolvedTokens,
-        LocalDesignThemeConfig provides effectiveDesignConfig
+        LocalDesignThemeConfig provides effectiveDesignConfig,
+        LocalAcrylicTuning provides acrylicTuning
     ) {
         MaterialTheme(
             colorScheme = colorScheme,

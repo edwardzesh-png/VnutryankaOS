@@ -974,11 +974,21 @@ private fun LumiaFolderTile(
                                                 if (customBmp != null && ov?.tintHex.isNullOrBlank()) null
                                                 else resolveBitmapColorFilter(iconTintMode, accent)
                                             }
+                                            val miniShape = resolveExtendedIconShape(ov?.customShape, iconShape)
+                                            val miniMask = ov?.resolvedMask() ?: com.example.data.model.IconMaskOption.NONE
+                                            val miniAccent = ov?.tintHex?.takeIf { it.isNotBlank() }?.let { parseHexColor(it, accent) } ?: accent
                                             Box(
                                                 modifier = Modifier
                                                     .size(miniSize)
-                                                    .clip(composeIconShape)
-                                                    .background(fg.copy(alpha = 0.14f)),
+                                                    .clip(miniShape)
+                                                    .background(fg.copy(alpha = 0.14f))
+                                                    .iconPackMaskOverlay(
+                                                        mask = miniMask,
+                                                        shape = miniShape,
+                                                        accentColor = miniAccent,
+                                                        inkColor = atelier.ink,
+                                                        intensity = (ov?.clampedMaskIntensity() ?: 0.7f) * 0.85f
+                                                    ),
                                                 contentAlignment = Alignment.Center
                                             ) {
                                                 if (bmp != null) {
@@ -987,7 +997,7 @@ private fun LumiaFolderTile(
                                                         contentDescription = app.label,
                                                         colorFilter = filter,
                                                         contentScale = ContentScale.Crop,
-                                                        modifier = Modifier.fillMaxSize().clip(composeIconShape)
+                                                        modifier = Modifier.fillMaxSize().clip(miniShape)
                                                     )
                                                 } else {
                                                     Text(
@@ -1222,7 +1232,10 @@ private fun LumiaAppTile(
         if (customBitmap != null && override?.tintHex.isNullOrBlank()) null
         else resolveBitmapColorFilter(iconTintMode, chosenAccent)
     }
-    val shape = resolveComposeIconShape(iconShape)
+    val shape = resolveExtendedIconShape(override?.customShape, iconShape)
+    val effectiveMask = override?.resolvedMask() ?: com.example.data.model.IconMaskOption.NONE
+    val effectiveMaskIntensity = override?.clampedMaskIntensity() ?: AppIconOverride.DEFAULT_MASK_INTENSITY
+    val effectivePaddingDp = override?.resolvedPaddingDp(paddingDp) ?: paddingDp
     val displayLabel = override?.customLabel?.ifBlank { null } ?: app.label
     val badgeText = override?.badgeText.orEmpty()
     val frameBorderColor = if (borderHex.isNotBlank()) parseHexColor(borderHex, fg) else fg.copy(alpha = 0.45f)
@@ -1245,7 +1258,7 @@ private fun LumiaAppTile(
                 MetroTileSize.WIDE_STRIP -> (36f * iconScale).dp
                 else -> (48f * iconScale).dp
             }
-            val innerDp = (iconDp - paddingDp.dp).coerceAtLeast(20.dp)
+            val innerDp = (iconDp - effectivePaddingDp.dp).coerceAtLeast(20.dp)
             val iconBgBrush = when (backingStyle) {
                 IconBackingStyle.NONE -> Brush.linearGradient(listOf(Color.Transparent, Color.Transparent))
                 IconBackingStyle.SOLID_SURFACE -> Brush.linearGradient(listOf(atelier.surface, atelier.surface))
@@ -1266,6 +1279,13 @@ private fun LumiaAppTile(
                     .then(if (shadowEnabled) Modifier.shadow(3.dp, shape) else Modifier)
                     .clip(shape)
                     .background(iconBgBrush)
+                    .iconPackMaskOverlay(
+                        mask = effectiveMask,
+                        shape = shape,
+                        accentColor = chosenAccent,
+                        inkColor = atelier.ink,
+                        intensity = effectiveMaskIntensity
+                    )
                     .then(
                         if (borderDp > 0f && backingStyle != IconBackingStyle.NONE) {
                             Modifier.border(borderDp.dp, frameBorderColor, shape)
@@ -1453,6 +1473,8 @@ fun LumiaAppListPage(
                             .padding(vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
+                        val listIconShape = resolveExtendedIconShape(override?.customShape, iconShape)
+                        val listMask = override?.resolvedMask() ?: com.example.data.model.IconMaskOption.NONE
                         Box(
                             modifier = Modifier
                                 .size(44.dp)
@@ -1465,7 +1487,16 @@ fun LumiaAppListPage(
                                     bitmap = bitmap,
                                     contentDescription = displayLabel,
                                     colorFilter = filter,
-                                    modifier = Modifier.size(32.dp).clip(resolveComposeIconShape(iconShape)),
+                                    modifier = Modifier
+                                        .size(34.dp)
+                                        .clip(listIconShape)
+                                        .iconPackMaskOverlay(
+                                            mask = listMask,
+                                            shape = listIconShape,
+                                            accentColor = tintColor,
+                                            inkColor = atelier.ink,
+                                            intensity = override?.clampedMaskIntensity() ?: AppIconOverride.DEFAULT_MASK_INTENSITY
+                                        ),
                                     contentScale = if (customBitmap != null) ContentScale.Crop else ContentScale.Fit
                                 )
                             } else {

@@ -35,6 +35,9 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.example.R
 import com.example.ui.theme.LocalAtelierColors
+import com.example.ui.wallpaper.ParticleWallpaperCanvas
+import com.example.ui.wallpaper.ParticleWallpaperConfig
+import com.example.ui.wallpaper.ParticleWallpaperPreset
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -72,9 +75,13 @@ fun LiveWallpaperCanvas(
     gpuSaverMode: Boolean,
     showCornerStamp: Boolean = true,
     parallaxOffset: Offset = Offset.Zero,
+    particleConfig: ParticleWallpaperConfig = ParticleWallpaperConfig.Default,
+    particleTouchNorm: Offset? = null,
+    particleRippleEvent: Pair<Offset, Long>? = null,
     modifier: Modifier = Modifier
 ) {
     val atelier = LocalAtelierColors.current
+    val hasParticles = particleConfig.preset != ParticleWallpaperPreset.NONE
     val parallaxModifier = if (!gpuSaverMode && (parallaxOffset.x != 0f || parallaxOffset.y != 0f)) {
         Modifier.graphicsLayer {
             translationX = parallaxOffset.x
@@ -95,6 +102,22 @@ fun LiveWallpaperCanvas(
                 contentScale = ContentScale.Crop,
                 alpha = if (gpuSaverMode) 0.72f else 0.9f
             )
+            if (hasParticles && particleConfig.overlayOnPhoto) {
+                if (particleConfig.photoDimAlpha > 0.005f) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(Color.Black.copy(alpha = particleConfig.photoDimAlpha.coerceIn(0f, 0.80f)))
+                    )
+                }
+                ParticleWallpaperCanvas(
+                    config = particleConfig,
+                    gpuSaverMode = gpuSaverMode,
+                    parallaxOffset = parallaxOffset,
+                    externalTouchNorm = particleTouchNorm,
+                    externalRippleEvent = particleRippleEvent
+                )
+            }
             if (showCornerStamp) {
                 CornerStampOverlay(isDark = atelier.isDark)
             }
@@ -103,8 +126,9 @@ fun LiveWallpaperCanvas(
     }
 
     if (com.example.ui.theme.LocalStudioTokens.current.styleId == com.example.ui.theme.StudioStyleId.WINDOWS_11_ACRYLIC) {
+        val tuning = com.example.ui.theme.LocalAcrylicTuning.current
         val reducedMotion = com.example.ui.theme.rememberSystemReducedMotion()
-        val staticMode = gpuSaverMode || reducedMotion
+        val staticMode = gpuSaverMode || reducedMotion || !tuning.lightSweepEnabled
         val phase = if (staticMode) {
             0.12f
         } else {
@@ -124,9 +148,20 @@ fun LiveWallpaperCanvas(
             com.example.ui.theme.Windows11AcrylicBloomBackdrop(
                 isDark = atelier.isDark,
                 phase = phase,
-                enableNoise = true,
+                blurRadiusDp = tuning.blurRadiusDp,
+                ambientLightIntensity = tuning.ambientLightIntensity,
+                enableNoise = tuning.noiseEnabled,
                 enableLightSweep = !staticMode
             )
+            if (hasParticles) {
+                ParticleWallpaperCanvas(
+                    config = particleConfig,
+                    gpuSaverMode = gpuSaverMode,
+                    parallaxOffset = parallaxOffset,
+                    externalTouchNorm = particleTouchNorm,
+                    externalRippleEvent = particleRippleEvent
+                )
+            }
             if (showCornerStamp) {
                 CornerStampOverlay(isDark = atelier.isDark)
             }
@@ -151,6 +186,15 @@ fun LiveWallpaperCanvas(
                 contentScale = ContentScale.Crop,
                 alpha = if (atelier.isDark) 0.96f else 0.14f
             )
+            if (hasParticles) {
+                ParticleWallpaperCanvas(
+                    config = particleConfig,
+                    gpuSaverMode = gpuSaverMode,
+                    parallaxOffset = parallaxOffset,
+                    externalTouchNorm = particleTouchNorm,
+                    externalRippleEvent = particleRippleEvent
+                )
+            }
             if (showCornerStamp) {
                 CornerStampOverlay(isDark = atelier.isDark)
             }
@@ -167,6 +211,15 @@ fun LiveWallpaperCanvas(
                 contentScale = ContentScale.Crop,
                 alpha = if (atelier.isDark) 0.55f else 0.24f
             )
+            if (hasParticles) {
+                ParticleWallpaperCanvas(
+                    config = particleConfig,
+                    gpuSaverMode = gpuSaverMode,
+                    parallaxOffset = parallaxOffset,
+                    externalTouchNorm = particleTouchNorm,
+                    externalRippleEvent = particleRippleEvent
+                )
+            }
             if (showCornerStamp) {
                 CornerStampOverlay(isDark = atelier.isDark)
             }
@@ -304,6 +357,16 @@ fun LiveWallpaperCanvas(
                     }
                 }
             }
+        }
+
+        if (hasParticles) {
+            ParticleWallpaperCanvas(
+                config = particleConfig,
+                gpuSaverMode = gpuSaverMode,
+                parallaxOffset = parallaxOffset,
+                externalTouchNorm = particleTouchNorm,
+                externalRippleEvent = particleRippleEvent
+            )
         }
 
         if (showCornerStamp) {

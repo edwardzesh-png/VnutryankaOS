@@ -197,7 +197,11 @@ fun VaultUnlockDialog(
     expectedPin: String,
     biometricEnabled: Boolean,
     onUnlocked: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    initialFailedAttempts: Int = 0,
+    initialLockoutUntilMs: Long = 0L,
+    onRecordPinFailure: () -> Unit = {},
+    onResetPinFailures: () -> Unit = {}
 ) {
     val atelier = LocalAtelierColors.current
     val context = LocalContext.current
@@ -206,6 +210,26 @@ fun VaultUnlockDialog(
 
     var pinDraft by remember { mutableStateOf("") }
     var errorMsg by remember { mutableStateOf<String?>(null) }
+    var failedAttempts by remember(initialFailedAttempts) { androidx.compose.runtime.mutableIntStateOf(initialFailedAttempts) }
+    var lockoutUntilMs by remember(initialLockoutUntilMs) { androidx.compose.runtime.mutableLongStateOf(initialLockoutUntilMs) }
+    var nowMs by remember { androidx.compose.runtime.mutableLongStateOf(System.currentTimeMillis()) }
+
+    val lockoutState = com.example.util.PinSecurityManager.LockoutState(failedAttempts, lockoutUntilMs)
+    val isLockedOut = lockoutState.isLockedOut(nowMs)
+    val lockoutSeconds = lockoutState.remainingSeconds(nowMs)
+
+    LaunchedEffect(lockoutUntilMs) {
+        while (lockoutUntilMs > System.currentTimeMillis()) {
+            nowMs = System.currentTimeMillis()
+            kotlinx.coroutines.delay(500L)
+        }
+        nowMs = System.currentTimeMillis()
+        if (lockoutUntilMs in 1L..nowMs) {
+            lockoutUntilMs = 0L
+            failedAttempts = 0
+            errorMsg = null
+        }
+    }
 
     LaunchedEffect(folderName, biometricEnabled, bioReady) {
         if (biometricEnabled && bioReady && activity != null) {
@@ -213,9 +237,37 @@ fun VaultUnlockDialog(
                 activity = activity,
                 title = "Сейф-папка «$folderName»",
                 subtitle = "Подтвердите личность для открытия скрытых приложений",
-                onSuccess = onUnlocked,
+                onSuccess = {
+                    onResetPinFailures()
+                    onUnlocked()
+                },
                 onError = { err -> errorMsg = err }
             )
+        }
+    }
+
+    fun trySubmitPin(candidate: String) {
+        val currentNow = System.currentTimeMillis()
+        nowMs = currentNow
+        if (com.example.util.PinSecurityManager.LockoutState(failedAttempts, lockoutUntilMs).isLockedOut(currentNow)) {
+            return
+        }
+        if (com.example.util.PinSecurityManager.verifyPin(candidate, expectedPin)) {
+            failedAttempts = 0
+            lockoutUntilMs = 0L
+            onResetPinFailures()
+            onUnlocked()
+        } else {
+            val nextLock = com.example.util.PinSecurityManager.recordFailure(failedAttempts, lockoutUntilMs, currentNow)
+            failedAttempts = nextLock.failedAttempts
+            lockoutUntilMs = nextLock.lockoutUntilMs
+            pinDraft = ""
+            onRecordPinFailure()
+            errorMsg = if (nextLock.isLockedOut(currentNow)) {
+                "Слишком много попыток. Пауза ${nextLock.remainingSeconds(currentNow)} сек."
+            } else {
+                "Неверный ПИН-код. Осталось попыток: ${nextLock.remainingAttempts()}"
+            }
         }
     }
 
@@ -237,15 +289,12 @@ fun VaultUnlockDialog(
                 )
                 OutlinedTextField(
                     value = pinDraft,
+                    enabled = !isLockedOut,
                     onValueChange = { raw ->
                         pinDraft = raw.filter { it.isDigit() }.take(4)
                         errorMsg = null
                         if (pinDraft.length == 4) {
-                            if (pinDraft == expectedPin) {
-                                onUnlocked()
-                            } else {
-                                errorMsg = "Неверный ПИН-код"
-                            }
+                            trySubmitPin(pinDraft)
                         }
                     },
                     label = { Text("ПИН-код (4 цифры)") },
@@ -254,7 +303,14 @@ fun VaultUnlockDialog(
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                     modifier = Modifier.fillMaxWidth().testTag("vault_pin_input")
                 )
-                if (errorMsg != null) {
+                if (isLockedOut) {
+                    Text(
+                        "Блокировка ввода: $lockoutSeconds сек.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = atelier.secondaryAccent,
+                        modifier = Modifier.testTag("vault_lockout_banner")
+                    )
+                } else if (errorMsg != null) {
                     Text(errorMsg!!, style = MaterialTheme.typography.labelSmall, color = atelier.secondaryAccent)
                 }
                 if (bioReady && activity != null) {
@@ -264,7 +320,10 @@ fun VaultUnlockDialog(
                                 activity = activity,
                                 title = "Сейф-папка «$folderName»",
                                 subtitle = "Разблокировка по биометрии",
-                                onSuccess = onUnlocked,
+                                onSuccess = {
+                                    onResetPinFailures()
+                                    onUnlocked()
+                                },
                                 onError = { err -> errorMsg = err }
                             )
                         },
@@ -279,9 +338,10 @@ fun VaultUnlockDialog(
         },
         confirmButton = {
             Button(
+                enabled = !isLockedOut,
                 onClick = {
-                    if (pinDraft == expectedPin) onUnlocked()
-                    else errorMsg = "Введите верный 4-значный ПИН"
+                    if (pinDraft.length == 4) trySubmitPin(pinDraft)
+                    else errorMsg = "Введите 4-значный ПИН"
                 },
                 modifier = Modifier.testTag("vault_confirm_button")
             ) {

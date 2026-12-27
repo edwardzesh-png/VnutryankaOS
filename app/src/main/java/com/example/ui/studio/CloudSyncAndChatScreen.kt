@@ -318,6 +318,8 @@ private fun CloudBackupsTab(
     val isDark = atelier.isDark
     val glassAccent = LiquidGlassDefaults.SignatureCobalt
     var backupLabel by remember { mutableStateOf("Снимок мастерской") }
+    var restoreTarget by remember { mutableStateOf<CloudBackup?>(null) }
+    var deleteTarget by remember { mutableStateOf<CloudBackup?>(null) }
 
     LazyColumn(
         contentPadding = PaddingValues(16.dp),
@@ -409,13 +411,13 @@ private fun CloudBackupsTab(
                                         accentColor = glassAccent,
                                         isDark = isDark,
                                         primary = false,
-                                        onClick = { onRestoreBackup(bkp) },
+                                        onClick = { restoreTarget = bkp },
                                         modifier = Modifier.weight(1f)
                                     )
                                     LiquidGlassIconBadge(
                                         icon = Icons.Default.Delete,
                                         contentDescription = "Удалить",
-                                        onClick = { onDeleteBackup(bkp.id) },
+                                        onClick = { deleteTarget = bkp },
                                         size = 48.dp,
                                         isDark = isDark,
                                         accentColor = atelier.secondaryAccent
@@ -427,6 +429,44 @@ private fun CloudBackupsTab(
                 }
             }
         }
+    }
+
+    restoreTarget?.let { target ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { restoreTarget = null },
+            title = { Text("Восстановить снимок?") },
+            text = { Text("Применить «${target.label}» к облачному профилю и локальным настройкам (включая папки, виджеты и частицы)?") },
+            confirmButton = {
+                androidx.compose.material3.TextButton(
+                    onClick = {
+                        onRestoreBackup(target)
+                        restoreTarget = null
+                    }
+                ) { Text("Восстановить") }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = { restoreTarget = null }) { Text("Отмена") }
+            }
+        )
+    }
+
+    deleteTarget?.let { target ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { deleteTarget = null },
+            title = { Text("Удалить снимок?") },
+            text = { Text("Копия «${target.label}» будет удалена без возможности восстановления.") },
+            confirmButton = {
+                androidx.compose.material3.TextButton(
+                    onClick = {
+                        onDeleteBackup(target.id)
+                        deleteTarget = null
+                    }
+                ) { Text("Удалить") }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = { deleteTarget = null }) { Text("Отмена") }
+            }
+        )
     }
 }
 

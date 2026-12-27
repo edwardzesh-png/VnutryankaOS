@@ -82,6 +82,7 @@ import com.example.system.MediaSessionBridge
 import com.example.ui.common.BiometricAuthHelper
 import com.example.ui.common.VnutryankaAuthorSignature
 import com.example.ui.common.findFragmentActivity
+import com.example.util.PinSecurityManager
 import com.example.ui.theme.LiquidGlassChip
 import com.example.ui.theme.LiquidGlassDefaults
 import com.example.ui.theme.LiquidGlassSurface
@@ -106,7 +107,9 @@ fun LiquidGlassLockScreen(
     profile: LauncherProfile,
     metro: LocalCachedSettings,
     onUnlock: () -> Unit,
-    onOpenLockStudio: (() -> Unit)? = null
+    onOpenLockStudio: (() -> Unit)? = null,
+    onRecordPinFailure: () -> Unit = {},
+    onResetPinFailures: () -> Unit = {}
 ) {
     BackHandler { /* Keep screen locked until valid PIN or biometrics */ }
 
@@ -136,8 +139,29 @@ fun LiquidGlassLockScreen(
     var shakeTrigger by remember { mutableIntStateOf(0) }
     val shakeOffset = remember { Animatable(0f) }
 
-    val expectedPin = metro.customPinCode.ifBlank { "1111" }
-    val isDefaultPin = expectedPin == "1111"
+    var failedAttempts by remember(metro.pinFailedAttempts) { mutableIntStateOf(metro.pinFailedAttempts) }
+    var lockoutUntilMs by remember(metro.pinLockoutUntilMs) { androidx.compose.runtime.mutableLongStateOf(metro.pinLockoutUntilMs) }
+    var nowMs by remember { androidx.compose.runtime.mutableLongStateOf(System.currentTimeMillis()) }
+
+    val lockoutState = PinSecurityManager.LockoutState(failedAttempts, lockoutUntilMs)
+    val isLockedOut = lockoutState.isLockedOut(nowMs)
+    val lockoutSeconds = lockoutState.remainingSeconds(nowMs)
+
+    LaunchedEffect(lockoutUntilMs) {
+        while (lockoutUntilMs > System.currentTimeMillis()) {
+            nowMs = System.currentTimeMillis()
+            delay(500L)
+        }
+        nowMs = System.currentTimeMillis()
+        if (lockoutUntilMs in 1L..nowMs) {
+            lockoutUntilMs = 0L
+            failedAttempts = 0
+            errorMessage = null
+        }
+    }
+
+    val expectedPin = metro.customPinCode.ifBlank { PinSecurityManager.DEFAULT_PIN }
+    val isDefaultPin = remember(expectedPin) { PinSecurityManager.isDefaultPin(expectedPin) }
     val primaryText = if (isDark) Color(0xFFF3F6FA) else Color(0xFF0F172A)
     val mutedText = if (isDark) Color(0xFF94A3B8) else Color(0xFF475569)
 
@@ -224,24 +248,44 @@ fun LiquidGlassLockScreen(
     }
 
     fun appendPinDigit(digit: String) {
+        val currentNow = System.currentTimeMillis()
+        nowMs = currentNow
+        if (PinSecurityManager.LockoutState(failedAttempts, lockoutUntilMs).isLockedOut(currentNow)) {
+            shakeTrigger++
+            return
+        }
         if (pinDigits.length >= 4) return
         val next = pinDigits + digit
         pinDigits = next
         errorMessage = null
-        if (next == expectedPin) {
-            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-            onUnlock()
-        } else if (next.length == 4) {
-            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-            shakeTrigger++
-            errorMessage = if (isDefaultPin) {
-                "Неверный ПИН-код. Стартовый код: 1111"
+        if (next.length == 4) {
+            if (PinSecurityManager.verifyPin(next, expectedPin)) {
+                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                failedAttempts = 0
+                lockoutUntilMs = 0L
+                onResetPinFailures()
+                onUnlock()
             } else {
-                "Неверный ПИН-код. Попробуйте снова или используйте биометрию."
-            }
-            scope.launch {
-                delay(220L)
-                pinDigits = ""
+                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                shakeTrigger++
+                val nextLock = PinSecurityManager.recordFailure(failedAttempts, lockoutUntilMs, currentNow)
+                failedAttempts = nextLock.failedAttempts
+                lockoutUntilMs = nextLock.lockoutUntilMs
+                onRecordPinFailure()
+                errorMessage = if (nextLock.isLockedOut(currentNow)) {
+                    "Слишком много попыток. Пауза ${nextLock.remainingSeconds(currentNow)} сек."
+                } else {
+                    val left = nextLock.remainingAttempts()
+                    if (isDefaultPin) {
+                        "Неверный ПИН (осталось попыток: $left). Стартовый: 1111"
+                    } else {
+                        "Неверный ПИН. Осталось попыток: $left"
+                    }
+                }
+                scope.launch {
+                    delay(220L)
+                    pinDigits = ""
+                }
             }
         }
     }
@@ -438,7 +482,15 @@ fun LiquidGlassLockScreen(
                         }
                     }
 
-                    if (errorMessage != null) {
+                    if (isLockedOut) {
+                        Text(
+                            text = "Блокировка ввода: ${lockoutSeconds} сек.",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (isDark) Color(0xFFFCA5A5) else Color(0xFFDC2626),
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.testTag("pin_lockout_banner")
+                        )
+                    } else if (errorMessage != null) {
                         Text(
                             text = errorMessage.orEmpty(),
                             style = MaterialTheme.typography.labelMedium,
@@ -467,6 +519,7 @@ fun LiquidGlassLockScreen(
                                         label = digit,
                                         tag = "pin_key_$digit",
                                         isDark = isDark,
+                                        enabled = !isLockedOut,
                                         onClick = { appendPinDigit(digit) }
                                     )
                                 }
@@ -491,6 +544,7 @@ fun LiquidGlassLockScreen(
                                 label = "0",
                                 tag = "pin_key_0",
                                 isDark = isDark,
+                                enabled = !isLockedOut,
                                 onClick = { appendPinDigit("0") }
                             )
 
@@ -522,30 +576,33 @@ private fun LiquidGlassKeypadDigit(
     label: String,
     tag: String,
     isDark: Boolean,
+    enabled: Boolean = true,
     onClick: () -> Unit
 ) {
     val haptic = LocalHapticFeedback.current
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.92f else 1f,
+        targetValue = if (pressed && enabled) 0.92f else 1f,
         animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
         label = "pin_digit_scale"
     )
     LiquidGlassSurface(
-        tier = if (pressed) LiquidGlassTier.ELEVATED else LiquidGlassTier.CARD,
+        tier = if (pressed && enabled) LiquidGlassTier.ELEVATED else LiquidGlassTier.CARD,
         shape = CircleShape,
         isDark = isDark,
         accentColor = LiquidGlassDefaults.SignatureCobalt,
-        highlighted = pressed,
+        highlighted = pressed && enabled,
         modifier = Modifier
             .size(64.dp)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
+                alpha = if (enabled) 1f else 0.42f
             }
             .clip(CircleShape)
             .clickable(
+                enabled = enabled,
                 interactionSource = interactionSource,
                 indication = androidx.compose.material3.ripple(),
                 onClick = {

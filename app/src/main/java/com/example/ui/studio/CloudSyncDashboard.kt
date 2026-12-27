@@ -102,6 +102,7 @@ fun CloudSyncDashboardContent(
     val currentUser = Firebase.auth.currentUser
     var showCreateDialog by remember { mutableStateOf(false) }
     var restoreTargetBackup by remember { mutableStateOf<CloudBackup?>(null) }
+    var deleteTargetBackup by remember { mutableStateOf<CloudBackup?>(null) }
     var backupLabelDraft by remember {
         mutableStateOf("Снимок · ${ThemeCatalog.byId(profile.activeThemeId).name}")
     }
@@ -271,8 +272,8 @@ fun CloudSyncDashboardContent(
 
                 SyncToggleRow(
                     icon = Icons.Default.CloudSync,
-                    title = "Автоматическая синхронизация",
-                    subtitle = "Автоматически сохранять изменения темы и рабочего стола",
+                    title = "Автокопия (раз в 24 ч)",
+                    subtitle = "Создаёт снимок при открытии лаунчера, если с прошлой копии прошли сутки",
                     checked = metro.autoBackupEnabled,
                     tag = "toggle_auto_backup",
                     onCheckedChange = { onUpdateBackupToggles(it, null, null, null, null) }
@@ -280,8 +281,8 @@ fun CloudSyncDashboardContent(
 
                 SyncToggleRow(
                     icon = Icons.Default.Palette,
-                    title = "Темы и авторские палитры",
-                    subtitle = "30 встроенных тем, цвета Studio 2.0, шрифты и обои",
+                    title = "Темы и живые частицы",
+                    subtitle = "Тема, палитры, шрифт, акрил Windows 11 и физика живых обоев",
                     checked = metro.backupThemesEnabled,
                     tag = "toggle_backup_themes",
                     onCheckedChange = { onUpdateBackupToggles(null, it, null, null, null) }
@@ -289,8 +290,8 @@ fun CloudSyncDashboardContent(
 
                 SyncToggleRow(
                     icon = Icons.Default.GridView,
-                    title = "Макет рабочего стола",
-                    subtitle = "Сетка иконок, стиль живых плиток Lumia и переходы",
+                    title = "Макет, плитки и виджеты",
+                    subtitle = "Сетка, размеры плиток, порядок Win11, таскбар и карточки виджетов",
                     checked = metro.backupLayoutEnabled,
                     tag = "toggle_backup_layout",
                     onCheckedChange = { onUpdateBackupToggles(null, null, it, null, null) }
@@ -298,8 +299,8 @@ fun CloudSyncDashboardContent(
 
                 SyncToggleRow(
                     icon = Icons.Default.Folder,
-                    title = "Папки и категории приложений",
-                    subtitle = "Пользовательские папки, сейфы и авто-категоризация",
+                    title = "Папки и закреплённые приложения",
+                    subtitle = "Содержимое до 16 папок и быстрая панель избранного",
                     checked = metro.backupFoldersEnabled,
                     tag = "toggle_backup_folders",
                     onCheckedChange = { onUpdateBackupToggles(null, null, null, it, null) }
@@ -308,7 +309,7 @@ fun CloudSyncDashboardContent(
                 SyncToggleRow(
                     icon = Icons.Default.Wifi,
                     title = "Синхронизация только по Wi-Fi",
-                    subtitle = "Экономия мобильного интернет-трафика",
+                    subtitle = "Жёстко блокирует ручные и автовыгрузки через мобильную сеть",
                     checked = metro.backupWifiOnly,
                     tag = "toggle_backup_wifi",
                     onCheckedChange = { onUpdateBackupToggles(null, null, null, null, it) }
@@ -426,7 +427,7 @@ fun CloudSyncDashboardContent(
                                     SyncHistoryEntryCard(
                                         backup = backup,
                                         onRestore = { restoreTargetBackup = backup },
-                                        onDelete = { onDeleteBackup(backup.id) }
+                                        onDelete = { deleteTargetBackup = backup }
                                     )
                                 }
                             }
@@ -533,9 +534,52 @@ fun CloudSyncDashboardContent(
                             onClick = {
                                 onRestoreBackup(target)
                                 restoreTargetBackup = null
-                                onNotify("Снимок «${target.label}» восстановлен")
                             },
                             modifier = Modifier.weight(1f).testTag("confirm_restore_backup_btn")
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    deleteTargetBackup?.let { target ->
+        Dialog(onDismissRequest = { deleteTargetBackup = null }) {
+            LiquidGlassSurface(
+                tier = LiquidGlassTier.FLOATING,
+                shape = RoundedCornerShape(24.dp),
+                isDark = isDark,
+                accentColor = Color(0xFFEF4444),
+                modifier = Modifier.fillMaxWidth(),
+                contentPadding = PaddingValues(18.dp)
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = "Удалить снимок?",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = atelier.ink
+                    )
+                    Text("«${target.label}» будет удалён без возможности восстановления.", style = MaterialTheme.typography.bodySmall, color = atelier.ink.copy(alpha = 0.8f))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        TextButton(onClick = { deleteTargetBackup = null }) {
+                            Text("Отмена")
+                        }
+                        LiquidGlassPillButton(
+                            text = "Удалить",
+                            primary = true,
+                            height = 48.dp,
+                            accentColor = Color(0xFFEF4444),
+                            isDark = isDark,
+                            onClick = {
+                                onDeleteBackup(target.id)
+                                deleteTargetBackup = null
+                            },
+                            modifier = Modifier.weight(1f).testTag("confirm_delete_backup_btn")
                         )
                     }
                 }

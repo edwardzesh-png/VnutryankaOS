@@ -1,10 +1,14 @@
 package com.example.viewmodel
 
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.os.Build
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.data.firebase.CloudSyncConnectionState
+import com.example.data.firebase.CloudSyncTelemetry
 import com.example.data.firebase.LauncherRepository
 import com.example.data.local.DeviceAppsRepository
 import com.example.data.local.LocalCachedSettings
@@ -41,12 +45,14 @@ import com.example.data.model.UiState
 import com.example.data.model.WorkshopStampItem
 import com.example.system.LauncherAppWidgetManager
 import com.example.system.SmartProfileEvaluator
+import com.example.ui.theme.AcrylicTuningConfig
 import com.example.ui.theme.StudioDesignCatalog
 import com.example.ui.theme.StudioStyleId
 import com.example.util.AppMetadataCategorizer
 import com.example.util.WallpaperMonetExtractor
 import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -55,6 +61,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -213,9 +221,59 @@ class LauncherViewModel(
         if (repository != null) observeList(repository.observeExtensions(currentUserId), "extensions")
         else observeLocalList(_localExtensions)
 
+    private val _syncTelemetry = MutableStateFlow(
+        if (repository == null) CloudSyncTelemetry(state = CloudSyncConnectionState.OFFLINE_PREVIEW)
+        else CloudSyncTelemetry(state = CloudSyncConnectionState.CONNECTING)
+    )
+    val syncTelemetry: StateFlow<CloudSyncTelemetry> = _syncTelemetry.asStateFlow()
+
+    private val _backupsRetryTrigger = MutableStateFlow(0)
+
+    @Volatile
+    private var appContext: Context? = null
+
+    fun attachAppContext(context: Context) {
+        appContext = context.applicationContext
+    }
+
+    private fun isOnUnmeteredWifi(context: Context? = appContext): Boolean {
+        val ctx = context ?: return false
+        val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return false
+        val net = cm.activeNetwork ?: return false
+        val caps = cm.getNetworkCapabilities(net) ?: return false
+        return caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+    }
+
+    fun retryBackupsSync() {
+        if (repository == null) {
+            _syncTelemetry.value = CloudSyncTelemetry(
+                state = CloudSyncConnectionState.OFFLINE_PREVIEW,
+                snapshotCount = _localBackups.value.size
+            )
+            return
+        }
+        _syncTelemetry.value = CloudSyncTelemetry(state = CloudSyncConnectionState.CONNECTING)
+        _backupsRetryTrigger.update { it + 1 }
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
     val backupsState: StateFlow<UiState<List<CloudBackup>>> =
-        if (repository != null) observeList(repository.observeBackups(currentUserId), "backups")
-        else observeLocalList(_localBackups)
+        if (repository != null) {
+            _backupsRetryTrigger.flatMapLatest {
+                flow<UiState<List<CloudBackup>>> {
+                    emit(UiState.Loading)
+                    repository.observeBackupsWithTelemetry(currentUserId).collect { (items, telemetry) ->
+                        _syncTelemetry.value = telemetry
+                        emit(UiState.Success(items))
+                    }
+                }.catch { err ->
+                    _syncTelemetry.value = CloudSyncTelemetry(state = CloudSyncConnectionState.ERROR)
+                    emit(UiState.Error(err.localizedMessage ?: "Ошибка синхронизации backups"))
+                }
+            }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), UiState.Loading)
+        } else {
+            observeLocalList(_localBackups)
+        }
 
     private val _localAppCategories = MutableStateFlow<List<AppCategoryEntry>>(emptyList())
 
@@ -269,13 +327,23 @@ class LauncherViewModel(
     val metroSettings: StateFlow<LocalCachedSettings> = localPrefs.cachedSettings
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), LocalCachedSettings())
 
+    private val _liveAcrylicTuning = MutableStateFlow<AcrylicTuningConfig?>(null)
+    val liveAcrylicTuning: StateFlow<AcrylicTuningConfig?> = _liveAcrylicTuning.asStateFlow()
+
+    private val _liveParticleConfig = MutableStateFlow<com.example.ui.wallpaper.ParticleWallpaperConfig?>(null)
+    val liveParticleConfig: StateFlow<com.example.ui.wallpaper.ParticleWallpaperConfig?> = _liveParticleConfig.asStateFlow()
+
     init {
         viewModelScope.launch {
-            if (repository != null) {
-                repository.ensureDefaultProfile(currentUserId, initialDisplayName)
-            } else {
-                val cached = runCatching { localPrefs.cachedSettings.first() }.getOrNull()
-                if (cached != null) {
+            val cached = runCatching { localPrefs.cachedSettings.first() }.getOrNull()
+            if (cached != null) {
+                if (!com.example.util.PinSecurityManager.isHashed(cached.customPinCode)) {
+                    val plain = cached.customPinCode.ifBlank { com.example.util.PinSecurityManager.DEFAULT_PIN }
+                    localPrefs.saveSecurityConfig(
+                        customPinCode = com.example.util.PinSecurityManager.hashPin(plain)
+                    )
+                }
+                if (repository == null) {
                     _localProfile.update { current ->
                         current.copy(
                             activeThemeId = cached.activeThemeId,
@@ -286,6 +354,9 @@ class LauncherViewModel(
                         )
                     }
                 }
+            }
+            if (repository != null) {
+                repository.ensureDefaultProfile(currentUserId, initialDisplayName)
             }
         }
         refreshDeviceApps()
@@ -936,6 +1007,50 @@ class LauncherViewModel(
         }
     }
 
+    fun setTaskbarAlignment(alignment: com.example.data.model.TaskbarAlignment) {
+        viewModelScope.launch {
+            localPrefs.saveDesktopTaskbarConfig(taskbarAlignment = alignment.name)
+            _statusBanner.value = "Панель задач: ${alignment.label.lowercase()}"
+        }
+    }
+
+    fun setTaskbarAcrylicEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            localPrefs.saveDesktopTaskbarConfig(taskbarAcrylicEnabled = enabled)
+        }
+    }
+
+    fun setTaskbarOpacity(opacity: Float) {
+        viewModelScope.launch {
+            localPrefs.saveDesktopTaskbarConfig(taskbarOpacity = opacity.coerceIn(0.20f, 0.95f))
+        }
+    }
+
+    fun setTaskbarCompact(compact: Boolean) {
+        viewModelScope.launch {
+            localPrefs.saveDesktopTaskbarConfig(taskbarCompact = compact)
+        }
+    }
+
+    fun setTaskbarShowLabels(showLabels: Boolean) {
+        viewModelScope.launch {
+            localPrefs.saveDesktopTaskbarConfig(taskbarShowLabels = showLabels)
+        }
+    }
+
+    fun saveWin11TileOrder(keys: List<String>) {
+        viewModelScope.launch {
+            localPrefs.saveWin11TileOrder(keys)
+        }
+    }
+
+    fun resetWin11TileOrder() {
+        viewModelScope.launch {
+            localPrefs.saveWin11TileOrder(emptyList())
+            _statusBanner.value = "Порядок плиток Win11 сброшен"
+        }
+    }
+
     fun setCustomPinCode(newPin: String) {
         val clean = newPin.filter { it.isDigit() }.take(4)
         if (clean.length != 4) {
@@ -944,10 +1059,36 @@ class LauncherViewModel(
         }
         viewModelScope.launch {
             localPrefs.saveSecurityConfig(
-                customPinCode = clean,
+                customPinCode = com.example.util.PinSecurityManager.hashPin(clean),
                 securityOnboardingShown = true
             )
-            _statusBanner.value = if (clean == "1111") "ПИН-код сброшен на 1111" else "Новый ПИН-код сохранён"
+            localPrefs.savePinLockoutState(failedAttempts = 0, lockoutUntilMs = 0L)
+            _statusBanner.value = if (clean == com.example.util.PinSecurityManager.DEFAULT_PIN) {
+                "ПИН-код сброшен на 1111"
+            } else {
+                "Новый ПИН-код защищён (SHA-256 + соль)"
+            }
+        }
+    }
+
+    fun recordPinFailure() {
+        viewModelScope.launch {
+            val cur = metroSettings.value
+            val next = com.example.util.PinSecurityManager.recordFailure(
+                currentAttempts = cur.pinFailedAttempts,
+                currentLockoutUntilMs = cur.pinLockoutUntilMs,
+                nowMs = System.currentTimeMillis()
+            )
+            localPrefs.savePinLockoutState(
+                failedAttempts = next.failedAttempts,
+                lockoutUntilMs = next.lockoutUntilMs
+            )
+        }
+    }
+
+    fun resetPinFailures() {
+        viewModelScope.launch {
+            localPrefs.savePinLockoutState(failedAttempts = 0, lockoutUntilMs = 0L)
         }
     }
 
@@ -1012,11 +1153,17 @@ class LauncherViewModel(
 
     fun saveAppIconOverride(override: AppIconOverride) {
         viewModelScope.launch {
-            val updated = metroSettings.value.iconOverrides.toMutableMap().apply {
-                put(override.packageName, override)
+            val clean = override.sanitized()
+            val updated = metroSettings.value.iconOverrides.toMutableMap()
+            if (clean.hasAnyCustomization()) {
+                updated[clean.packageName] = clean
+                localPrefs.saveIconEditorConfig(overrides = updated)
+                _statusBanner.value = "Оформление значка сохранено"
+            } else {
+                updated.remove(clean.packageName)
+                localPrefs.saveIconEditorConfig(overrides = updated)
+                _statusBanner.value = "Значок возвращён к стилю темы"
             }
-            localPrefs.saveIconEditorConfig(overrides = updated)
-            _statusBanner.value = "Оформление значка сохранено"
         }
     }
 
@@ -1458,6 +1605,85 @@ class LauncherViewModel(
         }
     }
 
+    fun previewAcrylicTuning(config: AcrylicTuningConfig) {
+        _liveAcrylicTuning.value = config.clamped()
+    }
+
+    fun commitAcrylicTuning(config: AcrylicTuningConfig) {
+        val safe = config.clamped()
+        _liveAcrylicTuning.value = safe
+        viewModelScope.launch {
+            localPrefs.saveAcrylicTuning(
+                blurRadiusDp = safe.blurRadiusDp,
+                ambientLightIntensity = safe.ambientLightIntensity,
+                depthEffectsEnabled = safe.depthEffectsEnabled,
+                lightSweepEnabled = safe.lightSweepEnabled,
+                noiseEnabled = safe.noiseEnabled
+            )
+            _liveAcrylicTuning.value = null
+        }
+    }
+
+    fun resetAcrylicTuning() {
+        val defaults = AcrylicTuningConfig.Balanced
+        _liveAcrylicTuning.value = defaults
+        viewModelScope.launch {
+            localPrefs.saveAcrylicTuning(
+                blurRadiusDp = defaults.blurRadiusDp,
+                ambientLightIntensity = defaults.ambientLightIntensity,
+                depthEffectsEnabled = defaults.depthEffectsEnabled,
+                lightSweepEnabled = defaults.lightSweepEnabled,
+                noiseEnabled = defaults.noiseEnabled
+            )
+            _liveAcrylicTuning.value = null
+            _statusBanner.value = "Параметры Windows 11 Acrylic сброшены"
+        }
+    }
+
+    fun previewParticleConfig(config: com.example.ui.wallpaper.ParticleWallpaperConfig) {
+        _liveParticleConfig.value = config.clamped()
+    }
+
+    fun commitParticleConfig(config: com.example.ui.wallpaper.ParticleWallpaperConfig) {
+        val safe = config.clamped()
+        _liveParticleConfig.value = safe
+        viewModelScope.launch {
+            localPrefs.saveParticleWallpaperConfig(safe)
+            _liveParticleConfig.value = null
+        }
+    }
+
+    fun setParticleWallpaperPreset(preset: com.example.ui.wallpaper.ParticleWallpaperPreset) {
+        val current = _liveParticleConfig.value ?: metroSettings.value.toParticleWallpaperConfig()
+        val updated = current.copy(preset = preset).clamped()
+        _liveParticleConfig.value = updated
+        viewModelScope.launch {
+            localPrefs.saveParticleWallpaperConfig(updated)
+            _liveParticleConfig.value = null
+            _statusBanner.value = if (preset.isLive) {
+                "Живые обои: ${preset.title}"
+            } else {
+                "Физика частиц выключена — показан фон темы"
+            }
+        }
+    }
+
+    fun resetParticleConfig() {
+        val current = metroSettings.value.toParticleWallpaperConfig()
+        val defaults = com.example.ui.wallpaper.ParticleWallpaperConfig(preset = current.preset)
+        _liveParticleConfig.value = defaults
+        viewModelScope.launch {
+            localPrefs.saveParticleWallpaperConfig(defaults)
+            _liveParticleConfig.value = null
+            _statusBanner.value = "Параметры физики обоев сброшены"
+        }
+    }
+
+    fun clearCustomWallpaper() {
+        _customWallpaperUri.value = null
+        _statusBanner.value = "Фотообои сняты — активен фон темы"
+    }
+
     fun saveCustomTheme(theme: CustomTheme) {
         viewModelScope.launch {
             _activeStickers.value = theme.stickerLabels
@@ -1550,41 +1776,103 @@ class LauncherViewModel(
         }
     }
 
-    fun createCloudBackup(label: String, profile: LauncherProfile) {
+    fun maybeRunAutoBackup(context: Context, profile: LauncherProfile) {
+        attachAppContext(context)
+        if (repository == null) return
         viewModelScope.launch {
+            val metro = runCatching { localPrefs.cachedSettings.first() }.getOrNull() ?: return@launch
+            val onWifi = isOnUnmeteredWifi(context.applicationContext)
+            val shouldRun = com.example.util.BackupSnapshotCodec.shouldRunAutoBackup(
+                autoBackupEnabled = metro.autoBackupEnabled,
+                wifiOnly = metro.backupWifiOnly,
+                isOnUnmeteredWifi = onWifi,
+                lastSyncTimestampMs = metro.lastSyncTimestamp,
+                nowMs = System.currentTimeMillis()
+            )
+            if (shouldRun) {
+                createCloudBackup(
+                    label = "Автоснимок · ${ThemeCatalog.byId(profile.activeThemeId).name}",
+                    profile = profile,
+                    isAuto = true
+                )
+            }
+        }
+    }
+
+    fun createCloudBackup(label: String, profile: LauncherProfile, isAuto: Boolean = false) {
+        viewModelScope.launch {
+            val metro = metroSettings.value
+            if (repository != null && metro.backupWifiOnly && !isOnUnmeteredWifi()) {
+                if (!isAuto) {
+                    _statusBanner.value = "Отменено: включён режим «Только Wi-Fi» (нет Wi-Fi подключения)"
+                }
+                return@launch
+            }
+            val folders = (foldersState.value as? UiState.Success)?.data ?: emptyList()
+            val widgets = (widgetsState.value as? UiState.Success)?.data ?: emptyList()
+            val customThemes = (customThemesState.value as? UiState.Success)?.data ?: emptyList()
+            val particleCfg = _liveParticleConfig.value ?: metro.toParticleWallpaperConfig()
+            val snapshot = com.example.util.BackupSnapshotCodec.buildSnapshot(
+                profile = profile,
+                metro = metro,
+                folderCount = folders.size,
+                folders = folders,
+                widgets = widgets,
+                customThemes = customThemes,
+                lockedFolderIds = metro.lockedFolderIds,
+                particleConfig = particleCfg
+            )
+            if (snapshot.size <= 1) {
+                if (!isAuto) {
+                    _statusBanner.value = "Включите хотя бы одну категорию (Темы, Макет или Папки)"
+                }
+                return@launch
+            }
+            val scopeParts = buildList {
+                if (metro.backupThemesEnabled) {
+                    val tCount = customThemes.take(com.example.util.BackupSnapshotCodec.MAX_CUSTOM_THEMES).size
+                    val base = if (particleCfg.preset.isLive) "тема+частицы" else "тема"
+                    add(if (tCount > 0) "$base+свои:$tCount" else base)
+                }
+                if (metro.backupLayoutEnabled) add("макет+видж:${widgets.size}")
+                if (metro.backupFoldersEnabled) add("папки:${folders.size}")
+            }.joinToString(" · ")
+
             val deviceName = "${Build.MANUFACTURER} ${Build.MODEL}".take(60)
             val backup = CloudBackup(
                 id = if (isLocalPreview) "bkp_${UUID.randomUUID().toString().take(8)}" else "",
                 userId = currentUserId,
-                label = label.ifBlank { "Снимок ${profile.activeThemeId}" },
+                label = label.ifBlank { "Снимок ${ThemeCatalog.byId(profile.activeThemeId).name}" }.take(60),
                 deviceName = if (isLocalPreview) "Превью ($deviceName)".take(60) else deviceName,
                 activeThemeId = profile.activeThemeId,
                 gridIndex = profile.gridIndex,
-                summary = "Тема: ${ThemeCatalog.byId(profile.activeThemeId).name} · Сетка ${profile.gridIndex + 1} · Энерго-эко: ${if (profile.gpuSaverMode) "вкл" else "выкл"}",
-                snapshotData = mapOf(
-                    "activeThemeId" to profile.activeThemeId,
-                    "darkMode" to profile.darkMode,
-                    "accentHex" to profile.accentHex,
-                    "iconShape" to profile.iconShape,
-                    "fontStyle" to profile.fontStyle,
-                    "gridIndex" to profile.gridIndex,
-                    "transitionStyle" to profile.transitionStyle,
-                    "minimalMode" to profile.minimalMode,
-                    "gpuSaverMode" to profile.gpuSaverMode,
-                    "lockScreenIndex" to profile.lockScreenIndex,
-                    "wallpaperStyle" to profile.wallpaperStyle
-                )
+                summary = "Тема: ${ThemeCatalog.byId(profile.activeThemeId).name} · [$scopeParts]".take(300),
+                snapshotData = snapshot
             )
             val now = System.currentTimeMillis()
-            localPrefs.saveBackupToggles(lastSyncTimestamp = now)
             if (repository == null) {
                 _localBackups.update { listOf(backup) + it }
-                _statusBanner.value = "Локальный снимок создан (для облака войдите через Google)"
+                localPrefs.saveBackupToggles(lastSyncTimestamp = now)
+                _syncTelemetry.value = CloudSyncTelemetry(
+                    state = CloudSyncConnectionState.OFFLINE_PREVIEW,
+                    lastSnapshotAtMs = now,
+                    snapshotCount = _localBackups.value.size
+                )
+                _statusBanner.value = "Локальный снимок создан ($scopeParts)"
                 return@launch
             }
 
             val res = repository.createBackup(backup)
-            _statusBanner.value = if (res.isSuccess) "Облачная копия создана" else "Ошибка создания копии"
+            if (res.isSuccess) {
+                localPrefs.saveBackupToggles(lastSyncTimestamp = now)
+                _statusBanner.value = if (isAuto) {
+                    "Автокопия создана ($scopeParts)"
+                } else {
+                    "Облачная копия создана ($scopeParts)"
+                }
+            } else if (!isAuto) {
+                _statusBanner.value = "Ошибка создания копии: ${res.exceptionOrNull()?.localizedMessage ?: "нет связи"}"
+            }
         }
     }
 
@@ -1609,28 +1897,9 @@ class LauncherViewModel(
     fun restoreCloudBackup(backup: CloudBackup) {
         viewModelScope.launch {
             val snap = backup.snapshotData
-            if (repository == null) {
-                _localProfile.update { current ->
-                    current.copy(
-                        activeThemeId = (snap["activeThemeId"] as? String) ?: current.activeThemeId,
-                        darkMode = (snap["darkMode"] as? Boolean) ?: current.darkMode,
-                        accentHex = (snap["accentHex"] as? String) ?: current.accentHex,
-                        iconShape = (snap["iconShape"] as? String) ?: current.iconShape,
-                        fontStyle = (snap["fontStyle"] as? String) ?: current.fontStyle,
-                        gridIndex = (snap["gridIndex"] as? Number)?.toInt()?.coerceIn(0, 4) ?: current.gridIndex,
-                        transitionStyle = (snap["transitionStyle"] as? String) ?: current.transitionStyle,
-                        minimalMode = (snap["minimalMode"] as? Boolean) ?: current.minimalMode,
-                        gpuSaverMode = (snap["gpuSaverMode"] as? Boolean) ?: current.gpuSaverMode,
-                        lockScreenIndex = (snap["lockScreenIndex"] as? Number)?.toInt()?.coerceIn(0, 4) ?: current.lockScreenIndex,
-                        wallpaperStyle = (snap["wallpaperStyle"] as? String) ?: current.wallpaperStyle
-                    )
-                }
-                persistLocalPreviewFlags()
-                _statusBanner.value = "Профиль восстановлен из «${backup.label}»"
-                return@launch
-            }
+            val localCfg = com.example.util.BackupSnapshotCodec.decodeLocalConfig(snap)
 
-            val fields = buildMap<String, Any> {
+            val profileFields = buildMap<String, Any> {
                 (snap["activeThemeId"] as? String)?.let { put("activeThemeId", it) }
                 (snap["darkMode"] as? Boolean)?.let { put("darkMode", it) }
                 (snap["accentHex"] as? String)?.let { put("accentHex", it) }
@@ -1643,10 +1912,159 @@ class LauncherViewModel(
                 (snap["lockScreenIndex"] as? Number)?.let { put("lockScreenIndex", it.toInt().coerceIn(0, 4)) }
                 (snap["wallpaperStyle"] as? String)?.let { put("wallpaperStyle", it) }
             }
-            if (fields.isNotEmpty()) {
-                val res = repository.updateProfileFields(fields)
-                _statusBanner.value = if (res.isSuccess) "Профиль восстановлен из «${backup.label}»"
-                else "Ошибка восстановления"
+
+            // Stage cloud update FIRST so a Firestore failure never creates split-brain local state.
+            if (repository != null && profileFields.isNotEmpty()) {
+                val res = repository.updateProfileFields(profileFields)
+                if (res.isFailure) {
+                    _statusBanner.value = "Восстановление отменено (ошибка облака): ${res.exceptionOrNull()?.localizedMessage ?: "нет связи"}"
+                    return@launch
+                }
+            }
+
+            // Keep an in-memory rollback point before mutating local settings.
+            pushUndoSnapshot("До восстановления «${backup.label}»")
+
+            // Commit local DataStore configuration only after cloud write succeeded (or in local preview).
+            localPrefs.saveMetroConfig(
+                desktopLayout = localCfg.desktopLayout,
+                tileStyle = localCfg.tileStyle,
+                tileCornerDp = localCfg.tileCornerDp,
+                tileSizes = localCfg.tileSizes,
+                customPrimaryHex = localCfg.customPrimaryHex,
+                customAccentHex = localCfg.customAccentHex,
+                customBackgroundHex = localCfg.customBackgroundHex,
+                customSurfaceHex = localCfg.customSurfaceHex,
+                customInkHex = localCfg.customInkHex
+            )
+            if (localCfg.acrylicBlurRadiusDp != null || localCfg.acrylicLightIntensity != null ||
+                localCfg.acrylicDepthEnabled != null || localCfg.acrylicLightSweepEnabled != null ||
+                localCfg.acrylicNoiseEnabled != null
+            ) {
+                val cur = metroSettings.value
+                val restoredTuning = com.example.ui.theme.AcrylicTuningConfig(
+                    blurRadiusDp = localCfg.acrylicBlurRadiusDp ?: cur.acrylicBlurRadiusDp,
+                    ambientLightIntensity = localCfg.acrylicLightIntensity ?: cur.acrylicLightIntensity,
+                    depthEffectsEnabled = localCfg.acrylicDepthEnabled ?: cur.acrylicDepthEnabled,
+                    lightSweepEnabled = localCfg.acrylicLightSweepEnabled ?: cur.acrylicLightSweepEnabled,
+                    noiseEnabled = localCfg.acrylicNoiseEnabled ?: cur.acrylicNoiseEnabled
+                ).clamped()
+                _liveAcrylicTuning.value = null
+                localPrefs.saveAcrylicTuning(
+                    blurRadiusDp = restoredTuning.blurRadiusDp,
+                    ambientLightIntensity = restoredTuning.ambientLightIntensity,
+                    depthEffectsEnabled = restoredTuning.depthEffectsEnabled,
+                    lightSweepEnabled = restoredTuning.lightSweepEnabled,
+                    noiseEnabled = restoredTuning.noiseEnabled
+                )
+            }
+            if (localCfg.taskbarAlignment != null || localCfg.taskbarAcrylicEnabled != null ||
+                localCfg.taskbarOpacity != null || localCfg.taskbarCompact != null ||
+                localCfg.taskbarShowLabels != null || localCfg.taskbarColorHex != null ||
+                localCfg.hideTaskbarIcons != null || localCfg.enableStartMenu != null
+            ) {
+                localPrefs.saveDesktopTaskbarConfig(
+                    taskbarColorHex = localCfg.taskbarColorHex,
+                    hideTaskbarIcons = localCfg.hideTaskbarIcons,
+                    enableStartMenu = localCfg.enableStartMenu,
+                    taskbarAlignment = localCfg.taskbarAlignment,
+                    taskbarAcrylicEnabled = localCfg.taskbarAcrylicEnabled,
+                    taskbarOpacity = localCfg.taskbarOpacity,
+                    taskbarCompact = localCfg.taskbarCompact,
+                    taskbarShowLabels = localCfg.taskbarShowLabels
+                )
+            }
+            localCfg.particleConfig?.let {
+                _liveParticleConfig.value = null
+                localPrefs.saveParticleWallpaperConfig(it)
+            }
+            localCfg.win11TileOrder?.let { localPrefs.saveWin11TileOrder(it) }
+            localCfg.pinnedRailPackages?.let { localPrefs.savePinnedRailPackages(it) }
+            localCfg.folders?.let { restoredList ->
+                val backupIds = restoredList.map { it.id }.toSet()
+                val restoredLocked = localCfg.lockedFolderIds.orEmpty()
+                val mergedLocked = (metroSettings.value.lockedFolderIds - backupIds) + restoredLocked
+                localPrefs.saveExperienceConfig(lockedFolderIds = mergedLocked)
+            }
+
+            var restoredFolders = 0
+            var restoredWidgets = 0
+            var restoredThemes = 0
+            var failedItems = 0
+
+            if (repository == null) {
+                _localProfile.update { current ->
+                    current.copy(
+                        activeThemeId = (snap["activeThemeId"] as? String) ?: current.activeThemeId,
+                        darkMode = (snap["darkMode"] as? Boolean) ?: current.darkMode,
+                        accentHex = (snap["accentHex"] as? String) ?: current.accentHex,
+                        iconShape = (snap["iconShape"] as? String) ?: current.iconShape,
+                        fontStyle = (snap["fontStyle"] as? String) ?: current.fontStyle,
+                        gridIndex = (snap["gridIndex"] as? Number)?.toInt()?.coerceIn(0, 4) ?: current.gridIndex,
+                        transitionStyle = (snap["transitionStyle"] as? String) ?: current.transitionStyle,
+                        minimalMode = (snap["minimalMode"] as? Boolean) ?: current.minimalMode,
+                        gpuSaverMode = (snap["gpuSaverMode"] as? Boolean)?.let { it } ?: current.gpuSaverMode,
+                        lockScreenIndex = (snap["lockScreenIndex"] as? Number)?.toInt()?.coerceIn(0, 4) ?: current.lockScreenIndex,
+                        wallpaperStyle = (snap["wallpaperStyle"] as? String) ?: current.wallpaperStyle
+                    )
+                }
+                localCfg.folders?.let { folders ->
+                    if (folders.isNotEmpty()) {
+                        _localFolders.update { existing ->
+                            val byId = existing.associateBy { it.id }.toMutableMap()
+                            folders.forEach { f -> byId[f.id] = f.copy(userId = currentUserId) }
+                            byId.values.toList()
+                        }
+                        restoredFolders = folders.size
+                    }
+                }
+                localCfg.widgets?.let { widgets ->
+                    if (widgets.isNotEmpty()) {
+                        _localWidgets.update { existing ->
+                            val byId = existing.associateBy { it.id }.toMutableMap()
+                            widgets.forEach { w -> byId[w.id] = w.copy(userId = currentUserId) }
+                            byId.values.toList()
+                        }
+                        restoredWidgets = widgets.size
+                    }
+                }
+                localCfg.customThemes?.let { themes ->
+                    if (themes.isNotEmpty()) {
+                        _localCustomThemes.update { existing ->
+                            val byId = existing.associateBy { it.id }.toMutableMap()
+                            themes.forEach { t -> byId[t.id] = t.copy(userId = currentUserId) }
+                            byId.values.toList()
+                        }
+                        restoredThemes = themes.size
+                    }
+                }
+                persistLocalPreviewFlags()
+            } else {
+                localCfg.folders?.forEach { f ->
+                    val r = repository.saveFolder(f.copy(userId = currentUserId))
+                    if (r.isSuccess) restoredFolders++ else failedItems++
+                }
+                localCfg.widgets?.forEach { w ->
+                    val r = repository.upsertCustomWidget(w.copy(userId = currentUserId))
+                    if (r.isSuccess) restoredWidgets++ else failedItems++
+                }
+                localCfg.customThemes?.forEach { t ->
+                    val r = repository.upsertCustomTheme(t.copy(userId = currentUserId))
+                    if (r.isSuccess) restoredThemes++ else failedItems++
+                }
+            }
+
+            val extras = buildList {
+                if (restoredThemes > 0) add("тем: $restoredThemes")
+                if (restoredFolders > 0) add("папок: $restoredFolders")
+                if (restoredWidgets > 0) add("видж.: $restoredWidgets")
+                if (failedItems > 0) add("ошибок: $failedItems")
+            }.joinToString(", ")
+
+            _statusBanner.value = if (extras.isNotEmpty()) {
+                "Восстановлено из «${backup.label}» ($extras)"
+            } else {
+                "Восстановлено из «${backup.label}»"
             }
         }
     }
@@ -1655,9 +2073,15 @@ class LauncherViewModel(
         viewModelScope.launch {
             if (repository == null) {
                 _localBackups.update { list -> list.filterNot { it.id == backupId } }
+                _statusBanner.value = "Локальный снимок удалён"
                 return@launch
             }
-            repository.deleteBackup(backupId)
+            val res = repository.deleteBackup(backupId)
+            _statusBanner.value = if (res.isSuccess) {
+                "Снимок удалён из облака"
+            } else {
+                "Ошибка удаления снимка: ${res.exceptionOrNull()?.localizedMessage ?: "нет связи"}"
+            }
         }
     }
 

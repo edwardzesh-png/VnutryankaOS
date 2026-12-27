@@ -4,6 +4,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.LinearEasing
@@ -43,6 +44,7 @@ import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.QrCodeScanner
+import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Button
@@ -53,8 +55,10 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -69,11 +73,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import kotlin.math.abs
+import kotlin.math.roundToInt
 import com.example.data.local.LocalCachedSettings
 import com.example.data.model.BuiltInTheme
 import com.example.data.model.CustomTheme
@@ -102,6 +112,7 @@ import com.example.ui.theme.LiquidGlassIconBadge
 import com.example.ui.theme.LiquidGlassPillButton
 import com.example.ui.theme.LiquidGlassSurface
 import com.example.ui.theme.LiquidGlassTier
+import com.example.ui.theme.AcrylicTuningConfig
 import com.example.ui.theme.LocalAtelierColors
 import com.example.ui.theme.StudioStyleId
 import com.example.ui.theme.Windows11AcrylicBloomBackdrop
@@ -130,7 +141,18 @@ fun ThemesManagerScreen(
     onNotify: (String) -> Unit,
     onSelectStudioStyle: (StudioStyleId) -> Unit = {},
     onSelectChromePalette: (String) -> Unit = {},
-    onResetStudioDesign2: () -> Unit = {}
+    onResetStudioDesign2: () -> Unit = {},
+    acrylicTuning: AcrylicTuningConfig = metro.toAcrylicTuningConfig(),
+    onPreviewAcrylicTuning: (AcrylicTuningConfig) -> Unit = {},
+    onCommitAcrylicTuning: (AcrylicTuningConfig) -> Unit = {},
+    onResetAcrylicTuning: () -> Unit = {},
+    particleConfig: com.example.ui.wallpaper.ParticleWallpaperConfig = metro.toParticleWallpaperConfig(),
+    hasCustomPhotoWallpaper: Boolean = false,
+    onSelectParticlePreset: (com.example.ui.wallpaper.ParticleWallpaperPreset) -> Unit = {},
+    onPreviewParticleConfig: (com.example.ui.wallpaper.ParticleWallpaperConfig) -> Unit = {},
+    onCommitParticleConfig: (com.example.ui.wallpaper.ParticleWallpaperConfig) -> Unit = {},
+    onResetParticleConfig: () -> Unit = {},
+    onClearCustomPhotoWallpaper: () -> Unit = {}
 ) {
     BackHandler { onBack() }
 
@@ -273,7 +295,11 @@ fun ThemesManagerScreen(
                     onOpenThemeEditor = onOpenThemeEditor,
                     onOpenStudio2Picker = { showStudio2Picker = true },
                     onSelectStudioStyle = onSelectStudioStyle,
-                    onResetStudioDesign2 = onResetStudioDesign2
+                    onResetStudioDesign2 = onResetStudioDesign2,
+                    acrylicTuning = acrylicTuning,
+                    onPreviewAcrylicTuning = onPreviewAcrylicTuning,
+                    onCommitAcrylicTuning = onCommitAcrylicTuning,
+                    onResetAcrylicTuning = onResetAcrylicTuning
                 )
                 1 -> ThemeAndWallpaperEditorTab(
                     profile = profile,
@@ -282,7 +308,14 @@ fun ThemesManagerScreen(
                     onSaveCustomTheme = onSaveCustomTheme,
                     onApplyCustomTheme = onApplyCustomTheme,
                     onSetWallpaperStyle = onSetWallpaperStyle,
-                    onAddSticker = onAddSticker
+                    onAddSticker = onAddSticker,
+                    particleConfig = particleConfig,
+                    hasCustomPhotoWallpaper = hasCustomPhotoWallpaper,
+                    onSelectParticlePreset = onSelectParticlePreset,
+                    onPreviewParticleConfig = onPreviewParticleConfig,
+                    onCommitParticleConfig = onCommitParticleConfig,
+                    onResetParticleConfig = onResetParticleConfig,
+                    onClearCustomPhotoWallpaper = onClearCustomPhotoWallpaper
                 )
                 else -> CrossPlatformThemeTab(
                     profile = profile,
@@ -342,7 +375,11 @@ private fun ThirtyThemesTab(
     onOpenThemeEditor: () -> Unit,
     onOpenStudio2Picker: () -> Unit = {},
     onSelectStudioStyle: (StudioStyleId) -> Unit = {},
-    onResetStudioDesign2: () -> Unit = {}
+    onResetStudioDesign2: () -> Unit = {},
+    acrylicTuning: AcrylicTuningConfig = metro.toAcrylicTuningConfig(),
+    onPreviewAcrylicTuning: (AcrylicTuningConfig) -> Unit = {},
+    onCommitAcrylicTuning: (AcrylicTuningConfig) -> Unit = {},
+    onResetAcrylicTuning: () -> Unit = {}
 ) {
     val atelier = LocalAtelierColors.current
     var search by remember { mutableStateOf("") }
@@ -373,7 +410,10 @@ private fun ThirtyThemesTab(
             val isWin11Active = StudioStyleId.fromRawOrNull(metro.studioStyleId) == StudioStyleId.WINDOWS_11_ACRYLIC
             val winAccent = if (profile.darkMode) LiquidGlassDefaults.Win11Cyan else LiquidGlassDefaults.Win11Blue
             val reducedMotion = rememberSystemReducedMotion()
-            val previewPhase = if (reducedMotion) {
+            val haptic = LocalHapticFeedback.current
+            var showAcrylicControls by remember(isWin11Active) { mutableStateOf(isWin11Active) }
+            val animatePreview = !reducedMotion && acrylicTuning.lightSweepEnabled
+            val previewPhase = if (!animatePreview) {
                 0.15f
             } else {
                 val transition = rememberInfiniteTransition(label = "win11_card_preview")
@@ -388,13 +428,19 @@ private fun ThirtyThemesTab(
                 )
                 animated
             }
+            val isDefaultTuning =
+                abs(acrylicTuning.blurRadiusDp - AcrylicTuningConfig.DEFAULT_BLUR_RADIUS_DP) < 0.5f &&
+                    abs(acrylicTuning.ambientLightIntensity - AcrylicTuningConfig.DEFAULT_LIGHT_INTENSITY) < 0.02f &&
+                    acrylicTuning.depthEffectsEnabled &&
+                    acrylicTuning.lightSweepEnabled &&
+                    acrylicTuning.noiseEnabled
+
             LiquidGlassSurface(
                 tier = if (isWin11Active) LiquidGlassTier.ELEVATED else LiquidGlassTier.CARD,
                 shape = RoundedCornerShape(16.dp),
                 isDark = profile.darkMode,
                 accentColor = winAccent,
                 highlighted = isWin11Active,
-                onClick = { onSelectStudioStyle(StudioStyleId.WINDOWS_11_ACRYLIC) },
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("win11_acrylic_theme_card"),
@@ -402,7 +448,13 @@ private fun ThirtyThemesTab(
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable {
+                                if (!isWin11Active) onSelectStudioStyle(StudioStyleId.WINDOWS_11_ACRYLIC)
+                                else showAcrylicControls = !showAcrylicControls
+                            },
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -421,8 +473,10 @@ private fun ThirtyThemesTab(
                             Windows11AcrylicBloomBackdrop(
                                 isDark = profile.darkMode,
                                 phase = previewPhase,
-                                enableNoise = true,
-                                enableLightSweep = !reducedMotion,
+                                blurRadiusDp = acrylicTuning.blurRadiusDp,
+                                ambientLightIntensity = acrylicTuning.ambientLightIntensity,
+                                enableNoise = acrylicTuning.noiseEnabled,
+                                enableLightSweep = animatePreview,
                                 modifier = Modifier.fillMaxSize()
                             )
                             Box(
@@ -441,9 +495,9 @@ private fun ThirtyThemesTab(
                                         )
                                     )
                                     .border(
-                                        width = 0.9.dp,
-                                        color = if (profile.darkMode) Color.White.copy(alpha = 0.42f)
-                                        else Color.White.copy(alpha = 0.94f),
+                                        width = if (acrylicTuning.depthEffectsEnabled) 1.dp else 0.7.dp,
+                                        color = if (profile.darkMode) Color.White.copy(alpha = if (acrylicTuning.depthEffectsEnabled) 0.48f else 0.24f)
+                                        else Color.White.copy(alpha = if (acrylicTuning.depthEffectsEnabled) 0.96f else 0.65f),
                                         shape = RoundedCornerShape(6.dp)
                                     ),
                                 contentAlignment = Alignment.Center
@@ -506,7 +560,10 @@ private fun ThirtyThemesTab(
                     ) {
                         LiquidGlassPillButton(
                             text = if (isWin11Active) "Windows 11 Acrylic активна" else "Применить Windows 11 Acrylic",
-                            onClick = { onSelectStudioStyle(StudioStyleId.WINDOWS_11_ACRYLIC) },
+                            onClick = {
+                                if (!isWin11Active) onSelectStudioStyle(StudioStyleId.WINDOWS_11_ACRYLIC)
+                                showAcrylicControls = true
+                            },
                             primary = true,
                             icon = if (isWin11Active) Icons.Default.Check else Icons.Default.Tune,
                             height = 48.dp,
@@ -515,6 +572,16 @@ private fun ThirtyThemesTab(
                             modifier = Modifier
                                 .weight(1f)
                                 .testTag("apply_win11_acrylic_button")
+                        )
+                        LiquidGlassIconBadge(
+                            icon = Icons.Default.Tune,
+                            contentDescription = if (showAcrylicControls) "Скрыть настройки акрила" else "Настроить акрил",
+                            onClick = { showAcrylicControls = !showAcrylicControls },
+                            highlighted = showAcrylicControls,
+                            size = 48.dp,
+                            isDark = profile.darkMode,
+                            accentColor = winAccent,
+                            modifier = Modifier.testTag("acrylic_controls_toggle")
                         )
                         if (isWin11Active) {
                             LiquidGlassIconBadge(
@@ -525,6 +592,218 @@ private fun ThirtyThemesTab(
                                 isDark = profile.darkMode,
                                 accentColor = winAccent,
                                 modifier = Modifier.testTag("toggle_win11_acrylic_mode")
+                            )
+                        }
+                    }
+
+                    AnimatedVisibility(visible = showAcrylicControls) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(
+                                    if (profile.darkMode) Color.White.copy(alpha = 0.045f)
+                                    else Color(0xFF0F172A).copy(alpha = 0.035f)
+                                )
+                                .border(
+                                    width = 0.85.dp,
+                                    color = if (profile.darkMode) Color.White.copy(alpha = 0.12f)
+                                    else Color(0xFF0F172A).copy(alpha = 0.10f),
+                                    shape = RoundedCornerShape(14.dp)
+                                )
+                                .padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "Живая настройка стекла",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = atelier.ink
+                                )
+                                if (!isDefaultTuning) {
+                                    TextButton(
+                                        onClick = {
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            onResetAcrylicTuning()
+                                        },
+                                        modifier = Modifier
+                                            .heightIn(min = 48.dp)
+                                            .testTag("acrylic_reset_button")
+                                    ) {
+                                        Icon(
+                                            Icons.Default.RestartAlt,
+                                            contentDescription = null,
+                                            tint = winAccent,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Spacer(Modifier.width(4.dp))
+                                        Text("Сбросить", style = MaterialTheme.typography.labelSmall, color = winAccent)
+                                    }
+                                }
+                            }
+
+                            // Quick presets
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                listOf(
+                                    Triple("Тихий", AcrylicTuningConfig.Subtle, "acrylic_preset_subtle"),
+                                    Triple("Баланс", AcrylicTuningConfig.Balanced, "acrylic_preset_balanced"),
+                                    Triple("Яркий", AcrylicTuningConfig.Vivid, "acrylic_preset_vivid")
+                                ).forEach { (label, preset, tag) ->
+                                    val matches =
+                                        abs(acrylicTuning.blurRadiusDp - preset.blurRadiusDp) < 1f &&
+                                            abs(acrylicTuning.ambientLightIntensity - preset.ambientLightIntensity) < 0.05f &&
+                                            acrylicTuning.depthEffectsEnabled == preset.depthEffectsEnabled &&
+                                            acrylicTuning.lightSweepEnabled == preset.lightSweepEnabled &&
+                                            acrylicTuning.noiseEnabled == preset.noiseEnabled
+                                    LiquidGlassChip(
+                                        label = label,
+                                        selected = matches,
+                                        onClick = {
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            onCommitAcrylicTuning(preset)
+                                        },
+                                        isDark = profile.darkMode,
+                                        accentColor = winAccent,
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .testTag(tag)
+                                    )
+                                }
+                            }
+
+                            // Blur radius slider
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "Радиус размытия",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = atelier.ink
+                                    )
+                                    Text(
+                                        text = "${acrylicTuning.blurRadiusDp.roundToInt()} dp",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = winAccent
+                                    )
+                                }
+                                Slider(
+                                    value = acrylicTuning.blurRadiusDp,
+                                    onValueChange = { next ->
+                                        onPreviewAcrylicTuning(acrylicTuning.copy(blurRadiusDp = next))
+                                    },
+                                    onValueChangeFinished = {
+                                        onCommitAcrylicTuning(acrylicTuning)
+                                    },
+                                    valueRange = AcrylicTuningConfig.MIN_BLUR_RADIUS_DP..AcrylicTuningConfig.MAX_BLUR_RADIUS_DP,
+                                    colors = SliderDefaults.colors(
+                                        thumbColor = winAccent,
+                                        activeTrackColor = winAccent,
+                                        inactiveTrackColor = winAccent.copy(alpha = 0.22f)
+                                    ),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(min = 48.dp)
+                                        .semantics { contentDescription = "Радиус размытия акрилового фона" }
+                                        .testTag("acrylic_blur_slider")
+                                )
+                                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+                                    Text(
+                                        text = "На Android ниже 12 используется мягкий градиентный фолбэк",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = atelier.ink.copy(alpha = 0.58f)
+                                    )
+                                }
+                            }
+
+                            // Ambient lighting intensity slider
+                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "Интенсивность света",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = atelier.ink
+                                    )
+                                    Text(
+                                        text = "${(acrylicTuning.ambientLightIntensity * 100f).roundToInt()}%",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = winAccent
+                                    )
+                                }
+                                Slider(
+                                    value = acrylicTuning.ambientLightIntensity,
+                                    onValueChange = { next ->
+                                        onPreviewAcrylicTuning(acrylicTuning.copy(ambientLightIntensity = next))
+                                    },
+                                    onValueChangeFinished = {
+                                        onCommitAcrylicTuning(acrylicTuning)
+                                    },
+                                    valueRange = AcrylicTuningConfig.MIN_LIGHT_INTENSITY..AcrylicTuningConfig.MAX_LIGHT_INTENSITY,
+                                    colors = SliderDefaults.colors(
+                                        thumbColor = winAccent,
+                                        activeTrackColor = winAccent,
+                                        inactiveTrackColor = winAccent.copy(alpha = 0.22f)
+                                    ),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(min = 48.dp)
+                                        .semantics { contentDescription = "Интенсивность окружающего освещения стекла" }
+                                        .testTag("acrylic_light_slider")
+                                )
+                            }
+
+                            // Depth & optical toggles
+                            AcrylicCompactToggleRow(
+                                title = "Глубина и тени панелей",
+                                subtitle = "Подъём на hover/focus и утапливание при нажатии",
+                                checked = acrylicTuning.depthEffectsEnabled,
+                                accentColor = winAccent,
+                                inkColor = atelier.ink,
+                                switchTag = "acrylic_depth_switch",
+                                onCheckedChange = { enabled ->
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    onCommitAcrylicTuning(acrylicTuning.copy(depthEffectsEnabled = enabled))
+                                }
+                            )
+                            AcrylicCompactToggleRow(
+                                title = "Световой блик и Reveal",
+                                subtitle = "Плавный дрейф каустики и подсветка рамки под пальцем",
+                                checked = acrylicTuning.lightSweepEnabled,
+                                accentColor = winAccent,
+                                inkColor = atelier.ink,
+                                switchTag = "acrylic_sweep_switch",
+                                onCheckedChange = { enabled ->
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    onCommitAcrylicTuning(acrylicTuning.copy(lightSweepEnabled = enabled))
+                                }
+                            )
+                            AcrylicCompactToggleRow(
+                                title = "Микрозерно матового стекла",
+                                subtitle = "Тонкий шум 64×64 против полос на градиентах",
+                                checked = acrylicTuning.noiseEnabled,
+                                accentColor = winAccent,
+                                inkColor = atelier.ink,
+                                switchTag = "acrylic_noise_switch",
+                                onCheckedChange = { enabled ->
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    onCommitAcrylicTuning(acrylicTuning.copy(noiseEnabled = enabled))
+                                }
                             )
                         }
                     }
@@ -1060,7 +1339,14 @@ private fun ThemeAndWallpaperEditorTab(
     onSaveCustomTheme: (CustomTheme) -> Unit,
     onApplyCustomTheme: (CustomTheme) -> Unit,
     onSetWallpaperStyle: (String) -> Unit,
-    onAddSticker: (String) -> Unit
+    onAddSticker: (String) -> Unit,
+    particleConfig: com.example.ui.wallpaper.ParticleWallpaperConfig = com.example.ui.wallpaper.ParticleWallpaperConfig.Default,
+    hasCustomPhotoWallpaper: Boolean = false,
+    onSelectParticlePreset: (com.example.ui.wallpaper.ParticleWallpaperPreset) -> Unit = {},
+    onPreviewParticleConfig: (com.example.ui.wallpaper.ParticleWallpaperConfig) -> Unit = {},
+    onCommitParticleConfig: (com.example.ui.wallpaper.ParticleWallpaperConfig) -> Unit = {},
+    onResetParticleConfig: () -> Unit = {},
+    onClearCustomPhotoWallpaper: () -> Unit = {}
 ) {
     val atelier = LocalAtelierColors.current
     var themeName by remember { mutableStateOf("Авторский оттиск") }
@@ -1096,7 +1382,8 @@ private fun ThemeAndWallpaperEditorTab(
                 LiveWallpaperCanvas(
                     wallpaperStyle = selectedWallpaper,
                     customWallpaperPath = null,
-                    gpuSaverMode = profile.gpuSaverMode
+                    gpuSaverMode = profile.gpuSaverMode,
+                    particleConfig = particleConfig
                 )
                 Surface(
                     color = atelier.surface.copy(alpha = 0.88f),
@@ -1125,6 +1412,19 @@ private fun ThemeAndWallpaperEditorTab(
                     )
                 }
             }
+        }
+
+        item {
+            com.example.ui.wallpaper.ParticleWallpaperSettingsCard(
+                config = particleConfig,
+                gpuSaverMode = profile.gpuSaverMode,
+                hasCustomPhotoWallpaper = hasCustomPhotoWallpaper,
+                onSelectPreset = onSelectParticlePreset,
+                onPreviewConfig = onPreviewParticleConfig,
+                onCommitConfig = onCommitParticleConfig,
+                onResetConfig = onResetParticleConfig,
+                onClearCustomPhoto = onClearCustomPhotoWallpaper
+            )
         }
 
         item {
@@ -1390,3 +1690,51 @@ private fun CrossPlatformThemeTab(
         }
     }
 }
+
+@Composable
+private fun AcrylicCompactToggleRow(
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    accentColor: Color,
+    inkColor: Color,
+    switchTag: String,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .clickable { onCheckedChange(!checked) }
+            .padding(horizontal = 4.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = inkColor
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.labelSmall,
+                color = inkColor.copy(alpha = 0.65f),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = Color.White,
+                checkedTrackColor = accentColor
+            ),
+            modifier = Modifier.testTag(switchTag)
+        )
+    }
+}
+

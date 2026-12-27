@@ -17,6 +17,7 @@ import com.example.data.model.IconTintMode
 import com.example.data.model.MetroTileSize
 import com.example.data.model.MetroTileStyle
 import com.example.data.model.SavedPalettePreset
+import com.example.data.model.TaskbarAlignment
 import com.example.data.model.WorkshopStampItem
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -84,6 +85,8 @@ data class LocalCachedSettings(
     val enableStartMenu: Boolean = true,
     val motionEffectEnabled: Boolean = true,
     val customPinCode: String = "1111",
+    val pinFailedAttempts: Int = 0,
+    val pinLockoutUntilMs: Long = 0L,
     val biometricEnabled: Boolean = false,
     val securityOnboardingShown: Boolean = false,
     val iconBackingStyle: String = IconBackingStyle.SOLID_SURFACE.name,
@@ -126,8 +129,54 @@ data class LocalCachedSettings(
     val localOfflineMode: Boolean = false,
     val lockOnLaunchEnabled: Boolean = false,
     val pinnedRailPackages: List<String> = emptyList(),
-    val appLaunchCounts: Map<String, Int> = emptyMap()
-)
+    val appLaunchCounts: Map<String, Int> = emptyMap(),
+    val acrylicBlurRadiusDp: Float = 28f,
+    val acrylicLightIntensity: Float = 1.0f,
+    val acrylicDepthEnabled: Boolean = true,
+    val acrylicLightSweepEnabled: Boolean = true,
+    val acrylicNoiseEnabled: Boolean = true,
+    val taskbarAlignment: String = TaskbarAlignment.CENTER.name,
+    val taskbarAcrylicEnabled: Boolean = true,
+    val taskbarOpacity: Float = 0.68f,
+    val taskbarCompact: Boolean = false,
+    val taskbarShowLabels: Boolean = false,
+    val win11TileOrder: List<String> = emptyList(),
+    val particleWallpaperPreset: String = "none",
+    val particleDensity: Float = 0.62f,
+    val particleSpeed: Float = 0.68f,
+    val particleTouchMode: String = "ATTRACT",
+    val particleTouchStrength: Float = 0.78f,
+    val particleGyroEnabled: Boolean = true,
+    val particleConnectLines: Boolean = true,
+    val particleUseThemeColors: Boolean = true,
+    val particleAccentHex: String = "",
+    val particleOverlayOnPhoto: Boolean = false,
+    val particlePhotoDimAlpha: Float = 0.42f
+) {
+    fun toAcrylicTuningConfig(): com.example.ui.theme.AcrylicTuningConfig =
+        com.example.ui.theme.AcrylicTuningConfig(
+            blurRadiusDp = acrylicBlurRadiusDp,
+            ambientLightIntensity = acrylicLightIntensity,
+            depthEffectsEnabled = acrylicDepthEnabled,
+            lightSweepEnabled = acrylicLightSweepEnabled,
+            noiseEnabled = acrylicNoiseEnabled
+        ).clamped()
+
+    fun toParticleWallpaperConfig(): com.example.ui.wallpaper.ParticleWallpaperConfig =
+        com.example.ui.wallpaper.ParticleWallpaperConfig(
+            preset = com.example.ui.wallpaper.ParticleWallpaperPreset.fromId(particleWallpaperPreset),
+            density = particleDensity,
+            speed = particleSpeed,
+            touchMode = com.example.ui.wallpaper.ParticleTouchMode.fromRaw(particleTouchMode),
+            touchStrength = particleTouchStrength,
+            gyroEnabled = particleGyroEnabled,
+            connectLines = particleConnectLines,
+            useThemeColors = particleUseThemeColors,
+            customAccentHex = particleAccentHex,
+            overlayOnPhoto = particleOverlayOnPhoto,
+            photoDimAlpha = particlePhotoDimAlpha
+        ).clamped()
+}
 
 class LocalPreferencesStore(private val context: Context) {
     private object Keys {
@@ -151,6 +200,8 @@ class LocalPreferencesStore(private val context: Context) {
         val ENABLE_START_MENU = booleanPreferencesKey("enable_start_menu")
         val MOTION_EFFECT_ENABLED = booleanPreferencesKey("motion_effect_enabled")
         val CUSTOM_PIN_CODE = stringPreferencesKey("custom_pin_code")
+        val PIN_FAILED_ATTEMPTS = intPreferencesKey("pin_failed_attempts")
+        val PIN_LOCKOUT_UNTIL_MS = longPreferencesKey("pin_lockout_until_ms")
         val BIOMETRIC_ENABLED = booleanPreferencesKey("biometric_enabled")
         val SECURITY_ONBOARDING_SHOWN = booleanPreferencesKey("security_onboarding_shown")
         val ICON_BACKING_STYLE = stringPreferencesKey("icon_backing_style")
@@ -194,6 +245,28 @@ class LocalPreferencesStore(private val context: Context) {
         val LOCK_ON_LAUNCH_ENABLED = booleanPreferencesKey("lock_on_launch_enabled")
         val PINNED_RAIL_PACKAGES = stringPreferencesKey("pinned_rail_packages")
         val APP_LAUNCH_COUNTS = stringPreferencesKey("app_launch_counts")
+        val ACRYLIC_BLUR_RADIUS_DP = floatPreferencesKey("acrylic_blur_radius_dp")
+        val ACRYLIC_LIGHT_INTENSITY = floatPreferencesKey("acrylic_light_intensity")
+        val ACRYLIC_DEPTH_ENABLED = booleanPreferencesKey("acrylic_depth_enabled")
+        val ACRYLIC_LIGHT_SWEEP_ENABLED = booleanPreferencesKey("acrylic_light_sweep_enabled")
+        val ACRYLIC_NOISE_ENABLED = booleanPreferencesKey("acrylic_noise_enabled")
+        val TASKBAR_ALIGNMENT = stringPreferencesKey("taskbar_alignment")
+        val TASKBAR_ACRYLIC_ENABLED = booleanPreferencesKey("taskbar_acrylic_enabled")
+        val TASKBAR_OPACITY = floatPreferencesKey("taskbar_opacity")
+        val TASKBAR_COMPACT = booleanPreferencesKey("taskbar_compact")
+        val TASKBAR_SHOW_LABELS = booleanPreferencesKey("taskbar_show_labels")
+        val WIN11_TILE_ORDER = stringPreferencesKey("win11_tile_order")
+        val PARTICLE_WALLPAPER_PRESET = stringPreferencesKey("particle_wallpaper_preset")
+        val PARTICLE_DENSITY = floatPreferencesKey("particle_density")
+        val PARTICLE_SPEED = floatPreferencesKey("particle_speed")
+        val PARTICLE_TOUCH_MODE = stringPreferencesKey("particle_touch_mode")
+        val PARTICLE_TOUCH_STRENGTH = floatPreferencesKey("particle_touch_strength")
+        val PARTICLE_GYRO_ENABLED = booleanPreferencesKey("particle_gyro_enabled")
+        val PARTICLE_CONNECT_LINES = booleanPreferencesKey("particle_connect_lines")
+        val PARTICLE_USE_THEME_COLORS = booleanPreferencesKey("particle_use_theme_colors")
+        val PARTICLE_ACCENT_HEX = stringPreferencesKey("particle_accent_hex")
+        val PARTICLE_OVERLAY_ON_PHOTO = booleanPreferencesKey("particle_overlay_on_photo")
+        val PARTICLE_PHOTO_DIM_ALPHA = floatPreferencesKey("particle_photo_dim_alpha")
     }
 
     val cachedSettings: Flow<LocalCachedSettings> = context.vnutryankaDataStore.data.map { prefs ->
@@ -218,6 +291,8 @@ class LocalPreferencesStore(private val context: Context) {
             enableStartMenu = prefs[Keys.ENABLE_START_MENU] ?: true,
             motionEffectEnabled = prefs[Keys.MOTION_EFFECT_ENABLED] ?: true,
             customPinCode = prefs[Keys.CUSTOM_PIN_CODE] ?: "1111",
+            pinFailedAttempts = (prefs[Keys.PIN_FAILED_ATTEMPTS] ?: 0).coerceAtLeast(0),
+            pinLockoutUntilMs = (prefs[Keys.PIN_LOCKOUT_UNTIL_MS] ?: 0L).coerceAtLeast(0L),
             biometricEnabled = prefs[Keys.BIOMETRIC_ENABLED] ?: false,
             securityOnboardingShown = prefs[Keys.SECURITY_ONBOARDING_SHOWN] ?: false,
             iconBackingStyle = prefs[Keys.ICON_BACKING_STYLE] ?: IconBackingStyle.SOLID_SURFACE.name,
@@ -260,7 +335,29 @@ class LocalPreferencesStore(private val context: Context) {
             localOfflineMode = prefs[Keys.LOCAL_OFFLINE_MODE] ?: false,
             lockOnLaunchEnabled = prefs[Keys.LOCK_ON_LAUNCH_ENABLED] ?: false,
             pinnedRailPackages = decodeStringList(prefs[Keys.PINNED_RAIL_PACKAGES].orEmpty()),
-            appLaunchCounts = decodeLaunchCounts(prefs[Keys.APP_LAUNCH_COUNTS].orEmpty())
+            appLaunchCounts = decodeLaunchCounts(prefs[Keys.APP_LAUNCH_COUNTS].orEmpty()),
+            acrylicBlurRadiusDp = (prefs[Keys.ACRYLIC_BLUR_RADIUS_DP] ?: 28f).coerceIn(0f, 48f),
+            acrylicLightIntensity = (prefs[Keys.ACRYLIC_LIGHT_INTENSITY] ?: 1.0f).coerceIn(0f, 1.5f),
+            acrylicDepthEnabled = prefs[Keys.ACRYLIC_DEPTH_ENABLED] ?: true,
+            acrylicLightSweepEnabled = prefs[Keys.ACRYLIC_LIGHT_SWEEP_ENABLED] ?: true,
+            acrylicNoiseEnabled = prefs[Keys.ACRYLIC_NOISE_ENABLED] ?: true,
+            taskbarAlignment = prefs[Keys.TASKBAR_ALIGNMENT] ?: TaskbarAlignment.CENTER.name,
+            taskbarAcrylicEnabled = prefs[Keys.TASKBAR_ACRYLIC_ENABLED] ?: true,
+            taskbarOpacity = (prefs[Keys.TASKBAR_OPACITY] ?: 0.68f).coerceIn(0.20f, 0.95f),
+            taskbarCompact = prefs[Keys.TASKBAR_COMPACT] ?: false,
+            taskbarShowLabels = prefs[Keys.TASKBAR_SHOW_LABELS] ?: false,
+            win11TileOrder = decodeStringList(prefs[Keys.WIN11_TILE_ORDER].orEmpty()),
+            particleWallpaperPreset = prefs[Keys.PARTICLE_WALLPAPER_PRESET] ?: "none",
+            particleDensity = (prefs[Keys.PARTICLE_DENSITY] ?: 0.62f).coerceIn(0.20f, 1.00f),
+            particleSpeed = (prefs[Keys.PARTICLE_SPEED] ?: 0.68f).coerceIn(0.20f, 1.60f),
+            particleTouchMode = prefs[Keys.PARTICLE_TOUCH_MODE] ?: "ATTRACT",
+            particleTouchStrength = (prefs[Keys.PARTICLE_TOUCH_STRENGTH] ?: 0.78f).coerceIn(0.20f, 1.50f),
+            particleGyroEnabled = prefs[Keys.PARTICLE_GYRO_ENABLED] ?: true,
+            particleConnectLines = prefs[Keys.PARTICLE_CONNECT_LINES] ?: true,
+            particleUseThemeColors = prefs[Keys.PARTICLE_USE_THEME_COLORS] ?: true,
+            particleAccentHex = prefs[Keys.PARTICLE_ACCENT_HEX].orEmpty(),
+            particleOverlayOnPhoto = prefs[Keys.PARTICLE_OVERLAY_ON_PHOTO] ?: false,
+            particlePhotoDimAlpha = (prefs[Keys.PARTICLE_PHOTO_DIM_ALPHA] ?: 0.42f).coerceIn(0.0f, 0.80f)
         )
     }
 
@@ -332,13 +429,29 @@ class LocalPreferencesStore(private val context: Context) {
         taskbarColorHex: String? = null,
         hideTaskbarIcons: Boolean? = null,
         enableStartMenu: Boolean? = null,
-        motionEffectEnabled: Boolean? = null
+        motionEffectEnabled: Boolean? = null,
+        taskbarAlignment: String? = null,
+        taskbarAcrylicEnabled: Boolean? = null,
+        taskbarOpacity: Float? = null,
+        taskbarCompact: Boolean? = null,
+        taskbarShowLabels: Boolean? = null
     ) {
         context.vnutryankaDataStore.edit { prefs ->
             taskbarColorHex?.let { prefs[Keys.TASKBAR_COLOR_HEX] = it }
             hideTaskbarIcons?.let { prefs[Keys.HIDE_TASKBAR_ICONS] = it }
             enableStartMenu?.let { prefs[Keys.ENABLE_START_MENU] = it }
             motionEffectEnabled?.let { prefs[Keys.MOTION_EFFECT_ENABLED] = it }
+            taskbarAlignment?.let { prefs[Keys.TASKBAR_ALIGNMENT] = it }
+            taskbarAcrylicEnabled?.let { prefs[Keys.TASKBAR_ACRYLIC_ENABLED] = it }
+            taskbarOpacity?.let { prefs[Keys.TASKBAR_OPACITY] = it.coerceIn(0.20f, 0.95f) }
+            taskbarCompact?.let { prefs[Keys.TASKBAR_COMPACT] = it }
+            taskbarShowLabels?.let { prefs[Keys.TASKBAR_SHOW_LABELS] = it }
+        }
+    }
+
+    suspend fun saveWin11TileOrder(keys: List<String>) {
+        context.vnutryankaDataStore.edit { prefs ->
+            prefs[Keys.WIN11_TILE_ORDER] = keys.map { it.trim() }.filter { it.isNotEmpty() }.distinct().take(64).joinToString(",")
         }
     }
 
@@ -349,10 +462,23 @@ class LocalPreferencesStore(private val context: Context) {
         lockOnLaunchEnabled: Boolean? = null
     ) {
         context.vnutryankaDataStore.edit { prefs ->
-            customPinCode?.let { prefs[Keys.CUSTOM_PIN_CODE] = it }
+            customPinCode?.let {
+                prefs[Keys.CUSTOM_PIN_CODE] = if (com.example.util.PinSecurityManager.isHashed(it)) {
+                    it
+                } else {
+                    com.example.util.PinSecurityManager.hashPin(it)
+                }
+            }
             biometricEnabled?.let { prefs[Keys.BIOMETRIC_ENABLED] = it }
             securityOnboardingShown?.let { prefs[Keys.SECURITY_ONBOARDING_SHOWN] = it }
             lockOnLaunchEnabled?.let { prefs[Keys.LOCK_ON_LAUNCH_ENABLED] = it }
+        }
+    }
+
+    suspend fun savePinLockoutState(failedAttempts: Int, lockoutUntilMs: Long) {
+        context.vnutryankaDataStore.edit { prefs ->
+            prefs[Keys.PIN_FAILED_ATTEMPTS] = failedAttempts.coerceAtLeast(0)
+            prefs[Keys.PIN_LOCKOUT_UNTIL_MS] = lockoutUntilMs.coerceAtLeast(0L)
         }
     }
 
@@ -462,6 +588,41 @@ class LocalPreferencesStore(private val context: Context) {
         }
     }
 
+    suspend fun saveAcrylicTuning(
+        blurRadiusDp: Float,
+        ambientLightIntensity: Float,
+        depthEffectsEnabled: Boolean,
+        lightSweepEnabled: Boolean,
+        noiseEnabled: Boolean
+    ) {
+        context.vnutryankaDataStore.edit { prefs ->
+            prefs[Keys.ACRYLIC_BLUR_RADIUS_DP] = blurRadiusDp.coerceIn(0f, 48f)
+            prefs[Keys.ACRYLIC_LIGHT_INTENSITY] = ambientLightIntensity.coerceIn(0f, 1.5f)
+            prefs[Keys.ACRYLIC_DEPTH_ENABLED] = depthEffectsEnabled
+            prefs[Keys.ACRYLIC_LIGHT_SWEEP_ENABLED] = lightSweepEnabled
+            prefs[Keys.ACRYLIC_NOISE_ENABLED] = noiseEnabled
+        }
+    }
+
+    suspend fun saveParticleWallpaperConfig(
+        config: com.example.ui.wallpaper.ParticleWallpaperConfig
+    ) {
+        val safe = config.clamped()
+        context.vnutryankaDataStore.edit { prefs ->
+            prefs[Keys.PARTICLE_WALLPAPER_PRESET] = safe.preset.id
+            prefs[Keys.PARTICLE_DENSITY] = safe.density
+            prefs[Keys.PARTICLE_SPEED] = safe.speed
+            prefs[Keys.PARTICLE_TOUCH_MODE] = safe.touchMode.name
+            prefs[Keys.PARTICLE_TOUCH_STRENGTH] = safe.touchStrength
+            prefs[Keys.PARTICLE_GYRO_ENABLED] = safe.gyroEnabled
+            prefs[Keys.PARTICLE_CONNECT_LINES] = safe.connectLines
+            prefs[Keys.PARTICLE_USE_THEME_COLORS] = safe.useThemeColors
+            prefs[Keys.PARTICLE_ACCENT_HEX] = safe.customAccentHex
+            prefs[Keys.PARTICLE_OVERLAY_ON_PHOTO] = safe.overlayOnPhoto
+            prefs[Keys.PARTICLE_PHOTO_DIM_ALPHA] = safe.photoDimAlpha
+        }
+    }
+
     private fun encodeTileSizes(map: Map<String, MetroTileSize>): String =
         map.entries.joinToString(";") { "${it.key}=${it.value.name}" }
 
@@ -480,7 +641,8 @@ class LocalPreferencesStore(private val context: Context) {
 
     private fun encodeIconOverrides(map: Map<String, AppIconOverride>): String {
         val arr = JSONArray()
-        map.values.forEach { ov ->
+        map.values.forEach { raw ->
+            val ov = raw.sanitized()
             arr.put(
                 JSONObject().apply {
                     put("pkg", ov.packageName)
@@ -488,6 +650,10 @@ class LocalPreferencesStore(private val context: Context) {
                     put("bdg", ov.badgeText)
                     put("tint", ov.tintHex)
                     put("img", ov.customImagePath)
+                    put("shp", ov.customShape)
+                    put("msk", ov.customMask)
+                    put("mi", ov.maskIntensity.toDouble())
+                    put("pad", ov.customPaddingDp)
                 }
             )
         }
@@ -503,6 +669,9 @@ class LocalPreferencesStore(private val context: Context) {
                     val obj = arr.optJSONObject(i) ?: continue
                     val pkg = obj.optString("pkg")
                     if (pkg.isNotBlank()) {
+                        val intensityRaw = if (obj.has("mi")) obj.optDouble("mi", AppIconOverride.DEFAULT_MASK_INTENSITY.toDouble()) else AppIconOverride.DEFAULT_MASK_INTENSITY.toDouble()
+                        val intensity = if (intensityRaw.isNaN()) AppIconOverride.DEFAULT_MASK_INTENSITY else intensityRaw.toFloat()
+                        val padRaw = if (obj.has("pad")) obj.optInt("pad", AppIconOverride.INHERIT_PADDING_DP) else AppIconOverride.INHERIT_PADDING_DP
                         put(
                             pkg,
                             AppIconOverride(
@@ -510,8 +679,12 @@ class LocalPreferencesStore(private val context: Context) {
                                 customLabel = obj.optString("lbl"),
                                 badgeText = obj.optString("bdg"),
                                 tintHex = obj.optString("tint"),
-                                customImagePath = obj.optString("img")
-                            )
+                                customImagePath = obj.optString("img"),
+                                customShape = obj.optString("shp"),
+                                customMask = obj.optString("msk"),
+                                maskIntensity = intensity,
+                                customPaddingDp = padRaw
+                            ).sanitized()
                         )
                     }
                 }

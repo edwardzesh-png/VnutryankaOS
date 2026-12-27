@@ -593,6 +593,12 @@ fun WinDesktopWorkspace(
                         recentAppPackages = metro.recentAppPackages,
                         iconShape = iconShape,
                         iconTintMode = iconTintMode,
+                        iconOverrides = metro.iconOverrides,
+                        backingStyle = IconBackingStyle.fromRaw(metro.iconBackingStyle),
+                        borderDp = metro.iconBorderDp,
+                        borderHex = metro.iconBorderHex,
+                        paddingDp = metro.iconPaddingDp,
+                        shadowEnabled = metro.iconShadowEnabled,
                         query = startQuery,
                         onQueryChange = { startQuery = it },
                         onLaunchApp = { pkg ->
@@ -1261,6 +1267,12 @@ private fun WinStartMenuOverlay(
     recentAppPackages: List<String> = emptyList(),
     iconShape: IconShapeOption,
     iconTintMode: IconTintMode,
+    iconOverrides: Map<String, com.example.data.model.AppIconOverride> = emptyMap(),
+    backingStyle: IconBackingStyle = IconBackingStyle.SOLID_SURFACE,
+    borderDp: Float = 1.2f,
+    borderHex: String = "",
+    paddingDp: Int = 7,
+    shadowEnabled: Boolean = false,
     query: String,
     onQueryChange: (String) -> Unit,
     onLaunchApp: (String) -> Unit,
@@ -1384,6 +1396,12 @@ private fun WinStartMenuOverlay(
                         iconTintMode = iconTintMode,
                         iconScale = 0.9f,
                         minimalMode = false,
+                        backingStyle = backingStyle,
+                        borderDp = borderDp,
+                        borderHex = borderHex,
+                        paddingDp = paddingDp,
+                        shadowEnabled = shadowEnabled,
+                        override = iconOverrides[app.packageName],
                         onClick = { onLaunchApp(app.packageName) }
                     )
                 }

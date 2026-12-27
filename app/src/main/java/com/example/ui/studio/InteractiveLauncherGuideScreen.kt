@@ -444,8 +444,13 @@ private fun GuideTilesAndLayoutsChapter(
                     MetroTileSize.WIDE_STRIP -> 0.68f
                     MetroTileSize.MEDIUM -> 0.56f
                     MetroTileSize.WIDE -> 1f
+                    MetroTileSize.LARGE -> 1f
                 }
-                val demoHeight = if (demoSize == MetroTileSize.MEDIUM || demoSize == MetroTileSize.WIDE) 118.dp else 72.dp
+                val demoHeight = when (demoSize) {
+                    MetroTileSize.LARGE -> 178.dp
+                    MetroTileSize.MEDIUM, MetroTileSize.WIDE -> 118.dp
+                    else -> 72.dp
+                }
                 Surface(
                     shape = RoundedCornerShape(metro.tileCornerDp.dp),
                     color = Color.Transparent,

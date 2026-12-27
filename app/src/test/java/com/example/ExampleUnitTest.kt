@@ -62,9 +62,10 @@ class ExampleUnitTest {
         assertTrue(json.contains("Android"))
 
         assertEquals(DesktopLayoutMode.LUMIA_TILES, DesktopLayoutMode.fromRaw("unknown"))
-        assertEquals(3, DesktopLayoutMode.entries.size)
+        assertEquals(4, DesktopLayoutMode.entries.size)
         assertTrue(DesktopLayoutMode.entries.contains(DesktopLayoutMode.WIN_DESKTOP))
-        assertEquals(4, MetroTileSize.entries.size)
+        assertTrue(DesktopLayoutMode.entries.contains(DesktopLayoutMode.WIN11_PHONE))
+        assertEquals(5, MetroTileSize.entries.size)
         assertEquals(3, MetroTileStyle.entries.size)
         assertEquals(4, IconTintMode.entries.size)
         assertEquals(5, IconBackingStyle.entries.size)
@@ -381,6 +382,43 @@ class ExampleUnitTest {
     }
 
     @Test
+    fun acrylicTuningConfigClampingAndPresetsWork() {
+        val balanced = com.example.ui.theme.AcrylicTuningConfig.Balanced
+        assertEquals(28f, balanced.blurRadiusDp, 0.001f)
+        assertEquals(1.0f, balanced.ambientLightIntensity, 0.001f)
+        assertTrue(balanced.depthEffectsEnabled)
+        assertTrue(balanced.lightSweepEnabled)
+        assertTrue(balanced.noiseEnabled)
+
+        val clamped = com.example.ui.theme.AcrylicTuningConfig(
+            blurRadiusDp = 120f,
+            ambientLightIntensity = -0.5f,
+            depthEffectsEnabled = false,
+            lightSweepEnabled = true,
+            noiseEnabled = false
+        ).clamped()
+        assertEquals(com.example.ui.theme.AcrylicTuningConfig.MAX_BLUR_RADIUS_DP, clamped.blurRadiusDp, 0.001f)
+        assertEquals(com.example.ui.theme.AcrylicTuningConfig.MIN_LIGHT_INTENSITY, clamped.ambientLightIntensity, 0.001f)
+        assertFalse(clamped.depthEffectsEnabled)
+        assertTrue(clamped.lightSweepEnabled)
+        assertFalse(clamped.noiseEnabled)
+
+        val cached = com.example.data.local.LocalCachedSettings(
+            acrylicBlurRadiusDp = 40f,
+            acrylicLightIntensity = 1.4f,
+            acrylicDepthEnabled = true,
+            acrylicLightSweepEnabled = false,
+            acrylicNoiseEnabled = true
+        ).toAcrylicTuningConfig()
+        assertEquals(40f, cached.blurRadiusDp, 0.001f)
+        assertEquals(1.4f, cached.ambientLightIntensity, 0.001f)
+        assertFalse(cached.lightSweepEnabled)
+
+        assertTrue(com.example.ui.theme.AcrylicTuningConfig.Subtle.blurRadiusDp < balanced.blurRadiusDp)
+        assertTrue(com.example.ui.theme.AcrylicTuningConfig.Vivid.ambientLightIntensity > balanced.ambientLightIntensity)
+    }
+
+    @Test
     fun navigationShellAndBackupStatesWork() {
         assertEquals(com.example.ui.navigation.ShellNavTab.DESKTOP, com.example.ui.navigation.ShellNavTab.resolveFromDestination(StudioDestination.DESKTOP))
         assertEquals(com.example.ui.navigation.ShellNavTab.DESKTOP, com.example.ui.navigation.ShellNavTab.resolveFromDestination(StudioDestination.SYSTEM_APPS))
@@ -505,5 +543,450 @@ class ExampleUnitTest {
             listOf("pkg.d", "pkg.b", "pkg.f", "pkg.c", "pkg.e"),
             resolved.map { it.packageName }
         )
+    }
+
+    @Test
+    fun win11PhoneModeTileResizeAndTaskbarDefaultsWork() {
+        assertEquals(DesktopLayoutMode.WIN11_PHONE, DesktopLayoutMode.fromRaw("WIN11_PHONE"))
+        assertEquals(MetroTileSize.WIDE_STRIP, MetroTileSize.SMALL.nextSize())
+        assertEquals(MetroTileSize.MEDIUM, MetroTileSize.WIDE_STRIP.nextSize())
+        assertEquals(MetroTileSize.WIDE, MetroTileSize.MEDIUM.nextSize())
+        assertEquals(MetroTileSize.LARGE, MetroTileSize.WIDE.nextSize())
+        assertEquals(MetroTileSize.SMALL, MetroTileSize.LARGE.nextSize())
+        assertEquals(4, MetroTileSize.LARGE.cols)
+        assertEquals(4, MetroTileSize.LARGE.rows)
+
+        assertEquals(
+            com.example.data.model.TaskbarAlignment.CENTER,
+            com.example.data.model.TaskbarAlignment.fromRaw("invalid")
+        )
+        assertEquals(
+            com.example.data.model.TaskbarAlignment.LEFT,
+            com.example.data.model.TaskbarAlignment.fromRaw("LEFT")
+        )
+
+        val defaults = com.example.data.local.LocalCachedSettings()
+        assertEquals("CENTER", defaults.taskbarAlignment)
+        assertTrue(defaults.taskbarAcrylicEnabled)
+        assertEquals(0.68f, defaults.taskbarOpacity, 0.001f)
+        assertFalse(defaults.taskbarCompact)
+        assertFalse(defaults.taskbarShowLabels)
+        assertTrue(defaults.win11TileOrder.isEmpty())
+
+        val keys = listOf("a", "b", "c", "d")
+        assertEquals(
+            listOf("b", "a", "c", "d"),
+            com.example.ui.launcher.reorderWin11TileKeys(keys, "b", -1)
+        )
+        assertEquals(
+            listOf("a", "c", "b", "d"),
+            com.example.ui.launcher.reorderWin11TileKeys(keys, "b", +1)
+        )
+        assertEquals(keys, com.example.ui.launcher.reorderWin11TileKeys(keys, "a", -1))
+        assertEquals(keys, com.example.ui.launcher.reorderWin11TileKeys(keys, "d", +1))
+        assertEquals(keys, com.example.ui.launcher.reorderWin11TileKeys(keys, "missing", +1))
+    }
+
+    @Test
+    fun backupSnapshotCodecRespectsScopesRuleLimitAndRoundTrips() {
+        val profile = com.example.data.model.LauncherProfile(
+            userId = "u1",
+            activeThemeId = "win11_acrylic_mica",
+            darkMode = true,
+            accentHex = "#38BDF8",
+            gridIndex = 3,
+            transitionStyle = "DEPTH_ZOOM",
+            iconShape = IconShapeOption.SQUIRCLE.name,
+            fontStyle = "Space Grotesk",
+            wallpaperStyle = "AtelierStarfield",
+            minimalMode = true,
+            gpuSaverMode = false,
+            lockScreenIndex = 2
+        )
+        val metroAll = com.example.data.local.LocalCachedSettings(
+            desktopLayout = DesktopLayoutMode.WIN11_PHONE.name,
+            tileStyle = MetroTileStyle.FROSTED_GLASS.name,
+            tileCornerDp = 14,
+            customPrimaryHex = "#1E3A8A",
+            customBackgroundHex = "#0B1120",
+            customSurfaceHex = "#111827",
+            customInkHex = "#F8FAFC",
+            acrylicBlurRadiusDp = 34f,
+            acrylicLightIntensity = 1.25f,
+            acrylicDepthEnabled = true,
+            acrylicLightSweepEnabled = false,
+            acrylicNoiseEnabled = true,
+            taskbarAlignment = "LEFT",
+            taskbarAcrylicEnabled = true,
+            taskbarOpacity = 0.72f,
+            taskbarCompact = true,
+            taskbarShowLabels = true,
+            taskbarColorHex = "#0F172A",
+            hideTaskbarIcons = false,
+            enableStartMenu = true,
+            win11TileOrder = listOf("app_1", "widget_2", "folder_3"),
+            pinnedRailPackages = listOf("pkg.a", "pkg.b"),
+            backupThemesEnabled = true,
+            backupLayoutEnabled = true,
+            backupFoldersEnabled = true
+        )
+
+        val foldersSample = listOf(
+            com.example.data.model.LauncherFolder(
+                id = "fld_1",
+                name = "Работа | Связь, Дом",
+                colorHex = "#1E3A8A",
+                pageIndex = 1,
+                packageNames = listOf("org.telegram.messenger", "com.example.app")
+            ),
+            com.example.data.model.LauncherFolder(
+                id = "fld_2",
+                name = "Открытая",
+                colorHex = "#2B3440",
+                pageIndex = 0,
+                packageNames = listOf("com.example.notes")
+            )
+        )
+        val widgetsSample = listOf(
+            com.example.data.model.CustomWidget(
+                id = "wdg_1",
+                title = "Заметка=1|2",
+                widgetType = "ATELIER_CARD",
+                developerName = "Vnutryanka",
+                accentHex = "#38BDF8",
+                bodyText = "Строка 1\nСтрока 2, тест; ok",
+                spanCols = 2,
+                spanRows = 2
+            )
+        )
+        val customThemesSample = (1..10).map { idx ->
+            com.example.data.model.CustomTheme(
+                id = "ct_$idx",
+                name = if (idx == 1) "Оттиск|№1, тест=ok" else "Тема $idx",
+                darkMode = idx % 2 == 0,
+                backgroundHex = "#0B1120",
+                surfaceHex = "#111827",
+                inkHex = "#F8FAFC",
+                accentHex = "#38BDF8",
+                iconShape = IconShapeOption.SQUIRCLE.name,
+                fontKey = "Space Grotesk",
+                wallpaperPattern = "AtelierStarfield",
+                stickerLabels = listOf("ВНУТРЯНКА", "ШТАМП, $idx"),
+                crossPlatformTarget = "Android"
+            )
+        }
+        val particleSample = com.example.ui.wallpaper.ParticleWallpaperConfig(
+            preset = com.example.ui.wallpaper.ParticleWallpaperPreset.LIQUID_ORBS,
+            density = 0.80f,
+            speed = 1.15f,
+            touchMode = com.example.ui.wallpaper.ParticleTouchMode.SWIRL,
+            touchStrength = 1.10f,
+            gyroEnabled = false,
+            connectLines = true,
+            useThemeColors = false,
+            customAccentHex = "#38BDF8",
+            overlayOnPhoto = true,
+            photoDimAlpha = 0.55f
+        )
+        val metroWithTiles = metroAll.copy(
+            tileSizes = mapOf("app_1" to MetroTileSize.LARGE, "fld_1" to MetroTileSize.WIDE),
+            lockedFolderIds = setOf("fld_1")
+        )
+
+        val fullSnap = com.example.util.BackupSnapshotCodec.buildSnapshot(
+            profile = profile,
+            metro = metroWithTiles,
+            folderCount = 5,
+            folders = foldersSample,
+            widgets = widgetsSample,
+            customThemes = customThemesSample,
+            lockedFolderIds = setOf("fld_1"),
+            particleConfig = particleSample
+        )
+        // firestore.rules enforces snapshotData.size() <= 30; codec v4 guarantees <= 29 keys.
+        assertTrue("Snapshot exceeded 29 keys: ${fullSnap.size}", fullSnap.size <= com.example.util.BackupSnapshotCodec.MAX_SNAPSHOT_KEYS)
+        assertEquals(4, fullSnap["backupScopeVersion"])
+        assertEquals("WIN11_PHONE", fullSnap["desktopLayout"])
+        assertEquals(5, fullSnap["folderCount"])
+        assertEquals("app_1,widget_2,folder_3", fullSnap["win11TileOrderCsv"])
+        assertEquals("pkg.a,pkg.b", fullSnap["pinnedRailCsv"])
+
+        val decoded = com.example.util.BackupSnapshotCodec.decodeLocalConfig(fullSnap)
+        assertEquals("WIN11_PHONE", decoded.desktopLayout)
+        assertEquals(MetroTileStyle.FROSTED_GLASS.name, decoded.tileStyle)
+        assertEquals(14, decoded.tileCornerDp)
+        assertEquals("#1E3A8A", decoded.customPrimaryHex)
+        assertEquals("#38BDF8", decoded.customAccentHex)
+        assertEquals(34f, decoded.acrylicBlurRadiusDp!!, 0.001f)
+        assertEquals(1.25f, decoded.acrylicLightIntensity!!, 0.001f)
+        assertEquals(true, decoded.acrylicDepthEnabled)
+        assertEquals(false, decoded.acrylicLightSweepEnabled)
+        assertEquals(true, decoded.acrylicNoiseEnabled)
+        assertEquals("LEFT", decoded.taskbarAlignment)
+        assertEquals(true, decoded.taskbarAcrylicEnabled)
+        assertEquals(0.72f, decoded.taskbarOpacity!!, 0.001f)
+        assertEquals(true, decoded.taskbarCompact)
+        assertEquals(true, decoded.taskbarShowLabels)
+        assertEquals("#0F172A", decoded.taskbarColorHex)
+        assertEquals(false, decoded.hideTaskbarIcons)
+        assertEquals(true, decoded.enableStartMenu)
+        assertEquals(listOf("app_1", "widget_2", "folder_3"), decoded.win11TileOrder)
+        assertEquals(listOf("pkg.a", "pkg.b"), decoded.pinnedRailPackages)
+        assertEquals(MetroTileSize.LARGE, decoded.tileSizes?.get("app_1"))
+        assertEquals(MetroTileSize.WIDE, decoded.tileSizes?.get("fld_1"))
+        assertEquals(com.example.ui.wallpaper.ParticleWallpaperPreset.LIQUID_ORBS, decoded.particleConfig?.preset)
+        assertEquals(com.example.ui.wallpaper.ParticleTouchMode.SWIRL, decoded.particleConfig?.touchMode)
+        assertEquals(false, decoded.particleConfig?.useThemeColors)
+        assertEquals("#38BDF8", decoded.particleConfig?.customAccentHex)
+        assertEquals(true, decoded.particleConfig?.overlayOnPhoto)
+        assertEquals(0.55f, decoded.particleConfig?.photoDimAlpha!!, 0.001f)
+        assertEquals("Работа | Связь, Дом", decoded.folders?.firstOrNull()?.name)
+        assertEquals(listOf("org.telegram.messenger", "com.example.app"), decoded.folders?.firstOrNull()?.packageNames)
+        assertEquals(setOf("fld_1"), decoded.lockedFolderIds)
+        assertEquals("Заметка=1|2", decoded.widgets?.firstOrNull()?.title)
+        assertEquals("Строка 1\nСтрока 2, тест; ok", decoded.widgets?.firstOrNull()?.bodyText)
+        assertEquals(com.example.util.BackupSnapshotCodec.MAX_CUSTOM_THEMES, decoded.customThemes?.size)
+        assertEquals("Оттиск|№1, тест=ok", decoded.customThemes?.firstOrNull()?.name)
+        assertEquals(listOf("ВНУТРЯНКА", "ШТАМП, 1"), decoded.customThemes?.firstOrNull()?.stickerLabels)
+
+        // All scopes off -> only version key remains (ViewModel rejects size <= 1)
+        val noneSnap = com.example.util.BackupSnapshotCodec.buildSnapshot(
+            profile,
+            metroAll.copy(
+                backupThemesEnabled = false,
+                backupLayoutEnabled = false,
+                backupFoldersEnabled = false
+            ),
+            folderCount = 5
+        )
+        assertEquals(1, noneSnap.size)
+        assertTrue(noneSnap.containsKey("backupScopeVersion"))
+        assertFalse(noneSnap.containsKey("activeThemeId"))
+        assertFalse(noneSnap.containsKey("desktopLayout"))
+        assertFalse(noneSnap.containsKey("folderCount"))
+
+        // Auto-backup policy checks (24h interval + Wi-Fi gate)
+        val dayMs = com.example.util.BackupSnapshotCodec.AUTO_BACKUP_INTERVAL_MS
+        assertFalse(com.example.util.BackupSnapshotCodec.shouldRunAutoBackup(false, false, true, 0L, dayMs * 2))
+        assertFalse(com.example.util.BackupSnapshotCodec.shouldRunAutoBackup(true, true, false, 0L, dayMs * 2))
+        assertTrue(com.example.util.BackupSnapshotCodec.shouldRunAutoBackup(true, true, true, 0L, 1000L))
+        assertFalse(com.example.util.BackupSnapshotCodec.shouldRunAutoBackup(true, false, false, 1000L, 1000L + dayMs - 1L))
+        assertTrue(com.example.util.BackupSnapshotCodec.shouldRunAutoBackup(true, false, false, 1000L, 1000L + dayMs))
+
+        // Clamping on malformed/out-of-range values
+        val clamped = com.example.util.BackupSnapshotCodec.decodeLocalConfig(
+            mapOf(
+                "tileCornerDp" to 99,
+                "acrylicTuning" to "999;-2;true;false;true",
+                "taskbarConfig" to "CENTER;true;5.0;false;true;#000000;false;true"
+            )
+        )
+        assertEquals(28, clamped.tileCornerDp)
+        assertEquals(48f, clamped.acrylicBlurRadiusDp!!, 0.001f)
+        assertEquals(0f, clamped.acrylicLightIntensity!!, 0.001f)
+        assertEquals(0.95f, clamped.taskbarOpacity!!, 0.001f)
+    }
+
+    @Test
+    fun particleWallpaperEngineSimulationAndConfigWork() {
+        val defaultCfg = com.example.ui.wallpaper.ParticleWallpaperConfig.Default
+        assertEquals(com.example.ui.wallpaper.ParticleWallpaperPreset.NONE, defaultCfg.preset)
+        assertEquals(0, defaultCfg.particleCountForPreset())
+
+        val clamped = com.example.ui.wallpaper.ParticleWallpaperConfig(
+            preset = com.example.ui.wallpaper.ParticleWallpaperPreset.LIQUID_ORBS,
+            density = 9f,
+            speed = -1f,
+            touchStrength = 4f
+        ).clamped()
+        assertEquals(com.example.ui.wallpaper.ParticleWallpaperConfig.MAX_DENSITY, clamped.density, 0.001f)
+        assertEquals(com.example.ui.wallpaper.ParticleWallpaperConfig.MIN_SPEED, clamped.speed, 0.001f)
+        assertEquals(com.example.ui.wallpaper.ParticleWallpaperConfig.MAX_TOUCH_STRENGTH, clamped.touchStrength, 0.001f)
+        assertTrue(clamped.particleCountForPreset() in 6..16)
+
+        // Preset & touch mode parsing fallbacks
+        assertEquals(
+            com.example.ui.wallpaper.ParticleWallpaperPreset.CONSTELLATION,
+            com.example.ui.wallpaper.ParticleWallpaperPreset.fromId("constellation")
+        )
+        assertEquals(
+            com.example.ui.wallpaper.ParticleWallpaperPreset.NONE,
+            com.example.ui.wallpaper.ParticleWallpaperPreset.fromId("unknown")
+        )
+        assertEquals(
+            com.example.ui.wallpaper.ParticleTouchMode.ATTRACT,
+            com.example.ui.wallpaper.ParticleTouchMode.fromRaw("invalid")
+        )
+
+        // Simulation bounds, attract vs repel force direction, and ripple decay
+        val attractCfg = com.example.ui.wallpaper.ParticleWallpaperConfig(
+            preset = com.example.ui.wallpaper.ParticleWallpaperPreset.GRAVITY_SPARKS,
+            density = 0.5f,
+            speed = 0.8f,
+            touchMode = com.example.ui.wallpaper.ParticleTouchMode.ATTRACT,
+            touchStrength = 1.2f,
+            gyroEnabled = false
+        )
+        val sim = com.example.ui.wallpaper.ParticleSimulation(initialSeed = 42L)
+        sim.syncConfig(attractCfg)
+        assertEquals(attractCfg.particleCountForPreset(), sim.bodies.size)
+
+        val body = sim.bodies.first()
+        body.x = 0.30f
+        body.y = 0.50f
+        body.vx = 0f
+        body.vy = 0f
+        sim.step(0.03f, attractCfg, touchNormX = 0.55f, touchNormY = 0.50f)
+        assertTrue("ATTRACT must pull body right toward touch", body.vx > 0f)
+
+        body.vx = 0f
+        body.vy = 0f
+        sim.step(
+            0.03f,
+            attractCfg.copy(touchMode = com.example.ui.wallpaper.ParticleTouchMode.REPEL),
+            touchNormX = 0.55f,
+            touchNormY = 0.50f
+        )
+        assertTrue("REPEL must push body left away from touch", body.vx < 0f)
+
+        // Ripple spawning and expiry + clamped dt stability
+        sim.triggerRipple(0.5f, 0.5f, strength = 1.0f)
+        assertEquals(1, sim.ripples.size)
+        repeat(40) {
+            sim.step(0.5f, attractCfg) // dt internally clamped to <= 0.05s
+        }
+        assertTrue("Ripples must expire cleanly", sim.ripples.isEmpty())
+        assertTrue(
+            "All particles must remain finite and in-bounds",
+            sim.bodies.all { it.x.isFinite() && it.y.isFinite() && it.x in 0f..1f && it.y in 0f..1f }
+        )
+
+        // Pairwise orb collisions keep orbs finite and in-bounds
+        val orbSim = com.example.ui.wallpaper.ParticleSimulation(initialSeed = 7L)
+        val orbCfg = com.example.ui.wallpaper.ParticleWallpaperConfig(
+            preset = com.example.ui.wallpaper.ParticleWallpaperPreset.LIQUID_ORBS,
+            density = 0.8f
+        )
+        orbSim.syncConfig(orbCfg)
+        repeat(20) {
+            orbSim.step(0.03f, orbCfg, tiltX = 0.4f, tiltY = -0.3f)
+        }
+        assertTrue(orbSim.bodies.all { it.x.isFinite() && it.y.isFinite() && it.x in 0f..1f && it.y in 0f..1f })
+
+        val dimClamped = com.example.ui.wallpaper.ParticleWallpaperConfig(
+            preset = com.example.ui.wallpaper.ParticleWallpaperPreset.AURORA_DRIFT,
+            overlayOnPhoto = true,
+            photoDimAlpha = 1.5f
+        ).clamped()
+        assertTrue(dimClamped.overlayOnPhoto)
+        assertEquals(com.example.ui.wallpaper.ParticleWallpaperConfig.MAX_PHOTO_DIM, dimClamped.photoDimAlpha, 0.001f)
+    }
+
+    @Test
+    fun pinSecurityManagerHashingAndLockoutWork() {
+        val h1 = com.example.util.PinSecurityManager.hashPin("2580")
+        val h2 = com.example.util.PinSecurityManager.hashPin("2580")
+        assertTrue(com.example.util.PinSecurityManager.isHashed(h1))
+        assertTrue(h1 != h2) // unique random salt per hash
+        assertTrue(com.example.util.PinSecurityManager.verifyPin("2580", h1))
+        assertFalse(com.example.util.PinSecurityManager.verifyPin("1111", h1))
+        assertFalse(com.example.util.PinSecurityManager.isDefaultPin(h1))
+
+        val defHash = com.example.util.PinSecurityManager.hashPin("1111")
+        assertTrue(com.example.util.PinSecurityManager.isDefaultPin(defHash))
+        // Legacy plaintext compatibility during migration
+        assertTrue(com.example.util.PinSecurityManager.verifyPin("4321", "4321"))
+        assertFalse(com.example.util.PinSecurityManager.verifyPin("9999", "4321"))
+        assertTrue(com.example.util.PinSecurityManager.isDefaultPin("1111"))
+
+        // 5-attempt lockout state machine
+        var state = com.example.util.PinSecurityManager.LockoutState()
+        val t0 = 10_000L
+        repeat(4) { i ->
+            state = com.example.util.PinSecurityManager.recordFailure(state.failedAttempts, state.lockoutUntilMs, t0 + i * 100L)
+            assertFalse(state.isLockedOut(t0 + i * 100L))
+            assertEquals(4 - i, state.remainingAttempts())
+        }
+        state = com.example.util.PinSecurityManager.recordFailure(state.failedAttempts, state.lockoutUntilMs, t0 + 1000L)
+        assertTrue(state.isLockedOut(t0 + 1000L))
+        assertEquals(30, state.remainingSeconds(t0 + 1000L))
+        assertFalse(state.isLockedOut(t0 + 1000L + com.example.util.PinSecurityManager.LOCKOUT_DURATION_MS))
+
+        val afterExpiry = com.example.util.PinSecurityManager.recordFailure(
+            state.failedAttempts,
+            state.lockoutUntilMs,
+            t0 + 1000L + com.example.util.PinSecurityManager.LOCKOUT_DURATION_MS + 10L
+        )
+        assertEquals(1, afterExpiry.failedAttempts)
+        assertFalse(afterExpiry.isLockedOut(t0 + 1000L + com.example.util.PinSecurityManager.LOCKOUT_DURATION_MS + 10L))
+
+        val reset = com.example.util.PinSecurityManager.resetLockout()
+        assertEquals(0, reset.failedAttempts)
+        assertEquals(0L, reset.lockoutUntilMs)
+    }
+
+    @Test
+    fun iconPackModifierShapesMasksAndOverridesWork() {
+        assertEquals(11, com.example.data.model.CustomIconShapeOption.entries.size)
+        assertEquals(8, com.example.data.model.IconMaskOption.entries.size)
+        assertEquals(
+            com.example.data.model.CustomIconShapeOption.GLOBAL,
+            com.example.data.model.CustomIconShapeOption.fromRaw("unknown_shape")
+        )
+        assertEquals(
+            com.example.data.model.CustomIconShapeOption.HEXAGON,
+            com.example.data.model.CustomIconShapeOption.fromRaw("hexagon")
+        )
+        assertEquals(
+            com.example.data.model.IconMaskOption.NONE,
+            com.example.data.model.IconMaskOption.fromRaw("invalid_mask")
+        )
+        assertEquals(
+            com.example.data.model.IconMaskOption.GLASS_RIM,
+            com.example.data.model.IconMaskOption.fromRaw("glass_rim")
+        )
+
+        val empty = AppIconOverride(packageName = "com.example.plain")
+        assertFalse(empty.hasAnyCustomization())
+        assertEquals(IconShapeOption.STAMP.name, empty.resolvedShapeKey(IconShapeOption.STAMP))
+        assertEquals(com.example.data.model.IconMaskOption.NONE, empty.resolvedMask())
+        assertEquals(7, empty.resolvedPaddingDp(7))
+
+        val clamped = AppIconOverride(
+            packageName = "com.example.custom",
+            customLabel = "  Студия  ",
+            badgeText = "  PRO12345  ",
+            customShape = "diamond",
+            customMask = "double_frame",
+            maskIntensity = 2.5f,
+            customPaddingDp = 99
+        ).sanitized()
+        assertTrue(clamped.hasAnyCustomization())
+        assertEquals("Студия", clamped.customLabel)
+        assertEquals("PRO123", clamped.badgeText)
+        assertEquals("DIAMOND", clamped.customShape)
+        assertEquals("DOUBLE_FRAME", clamped.customMask)
+        assertEquals(1.0f, clamped.maskIntensity, 0.001f)
+        assertEquals(AppIconOverride.MAX_PADDING_DP, clamped.customPaddingDp)
+        assertEquals("DIAMOND", clamped.resolvedShapeKey(IconShapeOption.CIRCLE))
+        assertEquals(14, clamped.resolvedPaddingDp(5))
+
+        val preset = com.example.ui.launcher.IconPackModifierHelper.quickPresets.first { it.id == "hex_gloss" }
+        val applied = com.example.ui.launcher.IconPackModifierHelper.applyPreset(empty, preset)
+        assertEquals("HEXAGON", applied.customShape)
+        assertEquals("FROST_GLOSS", applied.customMask)
+        assertEquals(8, applied.customPaddingDp)
+        assertTrue(applied.hasAnyCustomization())
+
+        val count = com.example.ui.launcher.IconPackModifierHelper.countCustomizedOverrides(
+            mapOf(
+                empty.packageName to empty,
+                clamped.packageName to clamped,
+                applied.packageName to applied
+            )
+        )
+        assertEquals(2, count)
+        assertEquals("", com.example.ui.launcher.IconPackModifierHelper.normalizeShapeKey("GLOBAL"))
+        assertEquals("", com.example.ui.launcher.IconPackModifierHelper.normalizeMaskKey("NONE"))
     }
 }

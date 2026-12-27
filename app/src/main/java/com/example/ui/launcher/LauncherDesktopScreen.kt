@@ -110,13 +110,16 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.drawable.toBitmap
@@ -126,12 +129,15 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.unit.sp
 import androidx.compose.material.icons.filled.LockOpen
+import com.example.data.firebase.CloudSyncTelemetry
 import com.example.data.local.LocalCachedSettings
 import com.example.data.model.AppCategory
 import com.example.data.model.AppIconOverride
+import com.example.data.model.CloudBackup
 import com.example.data.model.CustomWidget
 import com.example.data.model.DesktopLayoutMode
 import com.example.data.model.DesktopTransitionStyle
+import com.example.data.model.UiState
 import com.example.data.model.FocusProfileMode
 import com.example.data.model.GridCatalog
 import com.example.data.model.IconBackingStyle
@@ -146,6 +152,7 @@ import com.example.data.model.NESTED_FOLDER_PREFIX
 import com.example.data.model.SavedPalettePreset
 import com.example.data.model.StudioDestination
 import com.example.data.model.SystemAppTab
+import com.example.data.model.TaskbarAlignment
 import com.example.data.model.ThemeCatalog
 import com.example.data.model.WorkshopStampItem
 import com.example.data.model.parseHexColor
@@ -221,7 +228,29 @@ fun LauncherDesktopScreen(
     onReassignAppCategory: (InstalledApp, AppCategory) -> Unit = { _, _ -> },
     onTogglePinnedRailApp: (String) -> Unit = {},
     onMovePinnedRailApp: (String, Int) -> Unit = { _, _ -> },
-    onSetPinnedRailPackages: (List<String>) -> Unit = {}
+    onSetPinnedRailPackages: (List<String>) -> Unit = {},
+    onSetTaskbarColorHex: (String) -> Unit = {},
+    onSetHideTaskbarIcons: (Boolean) -> Unit = {},
+    onSetEnableStartMenu: (Boolean) -> Unit = {},
+    onSetTaskbarAlignment: (TaskbarAlignment) -> Unit = {},
+    onSetTaskbarAcrylicEnabled: (Boolean) -> Unit = {},
+    onSetTaskbarOpacity: (Float) -> Unit = {},
+    onSetTaskbarCompact: (Boolean) -> Unit = {},
+    onSetTaskbarShowLabels: (Boolean) -> Unit = {},
+    onSaveWin11TileOrder: (List<String>) -> Unit = {},
+    onResetWin11TileOrder: () -> Unit = {},
+    backupsState: UiState<List<CloudBackup>> = UiState.Success(emptyList()),
+    syncTelemetry: CloudSyncTelemetry = CloudSyncTelemetry(),
+    customThemesCount: Int = 0,
+    widgetsCount: Int = 0,
+    onCreateBackup: (String) -> Unit = {},
+    onRestoreBackup: (CloudBackup) -> Unit = {},
+    onDeleteBackup: (String) -> Unit = {},
+    onUpdateBackupToggles: (Boolean?, Boolean?, Boolean?, Boolean?, Boolean?) -> Unit = { _, _, _, _, _ -> },
+    onRetrySync: () -> Unit = {},
+    particleConfig: com.example.ui.wallpaper.ParticleWallpaperConfig = metro.toParticleWallpaperConfig(),
+    onRecordPinFailure: () -> Unit = {},
+    onResetPinFailures: () -> Unit = {}
 ) {
     val atelier = LocalAtelierColors.current
     val context = LocalContext.current
@@ -355,9 +384,42 @@ fun LauncherDesktopScreen(
         }
     }
 
+    var desktopSizePx by remember { mutableStateOf(IntSize.Zero) }
+    var desktopTouchNorm by remember { mutableStateOf<androidx.compose.ui.geometry.Offset?>(null) }
+    var desktopRippleEvent by remember { mutableStateOf<Pair<androidx.compose.ui.geometry.Offset, Long>?>(null) }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
+            .onSizeChanged { desktopSizePx = it }
+            .pointerInput(particleConfig.preset, particleConfig.touchMode, profile.gpuSaverMode) {
+                if (!particleConfig.preset.isLive || profile.gpuSaverMode || particleConfig.touchMode == com.example.ui.wallpaper.ParticleTouchMode.OFF) {
+                    return@pointerInput
+                }
+                awaitPointerEventScope {
+                    var wasDown = false
+                    while (true) {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        val active = event.changes.firstOrNull { it.pressed }
+                        val w = desktopSizePx.width.coerceAtLeast(1).toFloat()
+                        val h = desktopSizePx.height.coerceAtLeast(1).toFloat()
+                        if (active != null) {
+                            val norm = androidx.compose.ui.geometry.Offset(
+                                (active.position.x / w).coerceIn(0f, 1f),
+                                (active.position.y / h).coerceIn(0f, 1f)
+                            )
+                            desktopTouchNorm = norm
+                            if (!wasDown) {
+                                desktopRippleEvent = norm to System.nanoTime()
+                            }
+                            wasDown = true
+                        } else {
+                            wasDown = false
+                            desktopTouchNorm = null
+                        }
+                    }
+                }
+            }
             .pointerInput(profile.gestures) {
                 detectTapGestures(
                     onDoubleTap = {
@@ -396,7 +458,10 @@ fun LauncherDesktopScreen(
             customWallpaperPath = customWallpaperPath,
             gpuSaverMode = profile.gpuSaverMode,
             showCornerStamp = true,
-            parallaxOffset = parallaxOffset
+            parallaxOffset = parallaxOffset,
+            particleConfig = particleConfig,
+            particleTouchNorm = desktopTouchNorm,
+            particleRippleEvent = desktopRippleEvent
         )
 
         if (metro.monetTintEnabled && !profile.gpuSaverMode) {
@@ -473,7 +538,8 @@ fun LauncherDesktopScreen(
                                 val next = when (layoutMode) {
                                     DesktopLayoutMode.LUMIA_TILES -> DesktopLayoutMode.MATERIAL_SCREEN
                                     DesktopLayoutMode.MATERIAL_SCREEN -> DesktopLayoutMode.WIN_DESKTOP
-                                    DesktopLayoutMode.WIN_DESKTOP -> DesktopLayoutMode.LUMIA_TILES
+                                    DesktopLayoutMode.WIN_DESKTOP -> DesktopLayoutMode.WIN11_PHONE
+                                    DesktopLayoutMode.WIN11_PHONE -> DesktopLayoutMode.LUMIA_TILES
                                 }
                                 onSetDesktopLayout(next)
                             },
@@ -628,6 +694,54 @@ fun LauncherDesktopScreen(
                             onRemoveBoundAppWidget = onRemoveBoundAppWidget,
                             onToggleFolderVault = onToggleFolderVault,
                             onStatusMessage = onNotify,
+                            modifier = Modifier.weight(1f).fillMaxWidth()
+                        )
+                    } else if (layoutMode == DesktopLayoutMode.WIN11_PHONE) {
+                        Win11PhoneWorkspace(
+                            profile = profile,
+                            metro = metro,
+                            installedApps = installedApps,
+                            folders = rootFolders,
+                            customWidgets = customWidgets,
+                            onLaunchApp = { pkg ->
+                                feedback.tap()
+                                onLaunchApp(pkg)
+                            },
+                            onOpenFolder = { folder -> openFolderWithVaultCheck(folder) },
+                            onCreateFolder = {
+                                createInsideParentFolderId = null
+                                showFolderEditor = true
+                            },
+                            onEditWidget = { widget ->
+                                editingWidget = widget
+                                showWidgetQuickDialog = true
+                            },
+                            onSetTileSize = onSetTileSize,
+                            onNavigate = onNavigate,
+                            onOpenQuickSearch = {
+                                feedback.tap()
+                                showQuickCommand = true
+                            },
+                            onOpenQuickSettings = {
+                                feedback.tap()
+                                showQuickSettings = true
+                            },
+                            onOpenVoice = {
+                                feedback.tap()
+                                showVoiceSheet = true
+                            },
+                            onOpenLockOverlay = { lockWorkspaceOverlay() },
+                            onSetTaskbarColorHex = onSetTaskbarColorHex,
+                            onSetHideTaskbarIcons = onSetHideTaskbarIcons,
+                            onSetEnableStartMenu = onSetEnableStartMenu,
+                            onSetTaskbarAlignment = onSetTaskbarAlignment,
+                            onSetTaskbarAcrylicEnabled = onSetTaskbarAcrylicEnabled,
+                            onSetTaskbarOpacity = onSetTaskbarOpacity,
+                            onSetTaskbarCompact = onSetTaskbarCompact,
+                            onSetTaskbarShowLabels = onSetTaskbarShowLabels,
+                            onSaveWin11TileOrder = onSaveWin11TileOrder,
+                            onResetWin11TileOrder = onResetWin11TileOrder,
+                            onTogglePinnedRailApp = onTogglePinnedRailApp,
                             modifier = Modifier.weight(1f).fillMaxWidth()
                         )
                     } else {
@@ -977,6 +1091,14 @@ fun LauncherDesktopScreen(
                                     app = app,
                                     iconShape = iconShape,
                                     minimalMode = false,
+                                    iconTintMode = iconTintMode,
+                                    iconScale = metro.iconScale,
+                                    backingStyle = IconBackingStyle.fromRaw(metro.iconBackingStyle),
+                                    borderDp = metro.iconBorderDp,
+                                    borderHex = metro.iconBorderHex,
+                                    paddingDp = metro.iconPaddingDp,
+                                    shadowEnabled = metro.iconShadowEnabled,
+                                    override = metro.iconOverrides[app.packageName],
                                     onClick = {
                                         folderStackIds.clear()
                                         onLaunchApp(app.packageName)
@@ -1034,6 +1156,14 @@ fun LauncherDesktopScreen(
             AppDrawerContent(
                 installedApps = installedApps,
                 iconShape = iconShape,
+                iconOverrides = metro.iconOverrides,
+                iconTintMode = iconTintMode,
+                iconScale = metro.iconScale,
+                backingStyle = IconBackingStyle.fromRaw(metro.iconBackingStyle),
+                borderDp = metro.iconBorderDp,
+                borderHex = metro.iconBorderHex,
+                paddingDp = metro.iconPaddingDp,
+                shadowEnabled = metro.iconShadowEnabled,
                 onLaunchApp = { pkg ->
                     showDrawer = false
                     onLaunchApp(pkg)
@@ -1062,6 +1192,16 @@ fun LauncherDesktopScreen(
                 metro = metro,
                 isLocalPreview = isLocalPreview,
                 undoCount = undoCount,
+                backupsState = backupsState,
+                syncTelemetry = syncTelemetry,
+                customThemesCount = customThemesCount,
+                foldersCount = folders.size,
+                widgetsCount = widgetsCount,
+                onCreateBackup = onCreateBackup,
+                onRestoreBackup = onRestoreBackup,
+                onDeleteBackup = onDeleteBackup,
+                onUpdateBackupToggles = onUpdateBackupToggles,
+                onRetrySync = onRetrySync,
                 onUndoCustomization = onUndoCustomization,
                 onToggleDarkMode = onToggleDarkMode,
                 onToggleMinimalMode = onToggleMinimalMode,
@@ -1234,6 +1374,10 @@ fun LauncherDesktopScreen(
             folderName = lockedFolder.name,
             expectedPin = metro.customPinCode,
             biometricEnabled = metro.biometricEnabled,
+            initialFailedAttempts = metro.pinFailedAttempts,
+            initialLockoutUntilMs = metro.pinLockoutUntilMs,
+            onRecordPinFailure = onRecordPinFailure,
+            onResetPinFailures = onResetPinFailures,
             onUnlocked = {
                 if (lockedFolder.id !in unlockedVaultIds) {
                     unlockedVaultIds.add(lockedFolder.id)
@@ -1380,8 +1524,8 @@ private fun LauncherTopBar(
                 }
             }
             MetroButtonTooltipBox(
-                tooltipTitle = "Режим стола: Lumia / Material / Win",
-                tooltipText = "Переключает рабочий стол между живыми плитками Lumia, сеткой Material и рабочим столом Win."
+                tooltipTitle = "Режим стола: Lumia / Material / Win / Win11",
+                tooltipText = "Переключает рабочий стол между плитками Lumia, сеткой Material, рабочим столом Win и гибридом Win11 / WinPhone."
             ) {
                 LiquidGlassSurface(
                     tier = LiquidGlassTier.ELEVATED,
@@ -1397,6 +1541,7 @@ private fun LauncherTopBar(
                             DesktopLayoutMode.LUMIA_TILES -> "Lumia"
                             DesktopLayoutMode.MATERIAL_SCREEN -> "Material"
                             DesktopLayoutMode.WIN_DESKTOP -> "Win"
+                            DesktopLayoutMode.WIN11_PHONE -> "Win11"
                         },
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
@@ -1929,7 +2074,10 @@ fun LauncherAppTile(
     override: AppIconOverride? = null
 ) {
     val atelier = LocalAtelierColors.current
-    val shape = resolveComposeIconShape(iconShape)
+    val shape = resolveExtendedIconShape(override?.customShape, iconShape)
+    val effectiveMask = override?.resolvedMask() ?: com.example.data.model.IconMaskOption.NONE
+    val effectiveMaskIntensity = override?.clampedMaskIntensity() ?: AppIconOverride.DEFAULT_MASK_INTENSITY
+    val effectivePaddingDp = override?.resolvedPaddingDp(paddingDp) ?: paddingDp
     val customBitmap = remember(override?.customImagePath) {
         val path = override?.customImagePath.orEmpty()
         if (path.isNotBlank() && File(path).exists()) {
@@ -1960,7 +2108,7 @@ fun LauncherAppTile(
         else -> atelier.ink.copy(alpha = 0.45f)
     }
     val outerDp = (54f * iconScale).coerceIn(38f, 70f).dp
-    val innerDp = (outerDp - (paddingDp * 2).dp).coerceAtLeast(22.dp)
+    val innerDp = (outerDp - (effectivePaddingDp * 2).dp).coerceAtLeast(22.dp)
     val displayLabel = override?.customLabel?.ifBlank { null } ?: app.label
     val badgeText = override?.badgeText.orEmpty()
 
@@ -1982,6 +2130,13 @@ fun LauncherAppTile(
                     .then(if (shadowEnabled) Modifier.shadow(4.dp, shape) else Modifier)
                     .clip(shape)
                     .background(backingBrush)
+                    .iconPackMaskOverlay(
+                        mask = effectiveMask,
+                        shape = shape,
+                        accentColor = accentColor,
+                        inkColor = atelier.ink,
+                        intensity = effectiveMaskIntensity
+                    )
                     .then(
                         if (borderDp > 0f) Modifier.border(
                             width = if (minimalMode) 0.5.dp else borderDp.dp,
@@ -2114,731 +2269,6 @@ private fun DockActionButton(
                 color = atelier.ink
             )
         }
-    }
-}
-
-@Composable
-private fun AppDrawerContent(
-    installedApps: List<InstalledApp>,
-    iconShape: IconShapeOption,
-    onLaunchApp: (String) -> Unit,
-    onCreateFolder: () -> Unit,
-    onAutoGroupCategoryFolders: () -> Unit = {},
-    onReassignAppCategory: (InstalledApp, AppCategory) -> Unit = { _, _ -> }
-) {
-    val atelier = LocalAtelierColors.current
-    var query by remember { mutableStateOf("") }
-    var selectedCategory by remember { mutableStateOf<AppCategory?>(null) }
-    var reassignTargetApp by remember { mutableStateOf<InstalledApp?>(null) }
-
-    val categoryCounts = remember(installedApps) {
-        installedApps.groupingBy { it.category }.eachCount()
-    }
-    val filtered = remember(installedApps, query, selectedCategory) {
-        installedApps.filter { app ->
-            val matchesQuery = query.isBlank() || app.label.contains(query, ignoreCase = true)
-            val matchesCategory = selectedCategory == null || app.category == selectedCategory
-            matchesQuery && matchesCategory
-        }
-    }
-
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(560.dp)
-            .padding(horizontal = 16.dp)
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text("Все приложения (${filtered.size})", style = MaterialTheme.typography.titleLarge, color = atelier.ink)
-            TextButton(onClick = onCreateFolder) {
-                Icon(Icons.Default.CreateNewFolder, contentDescription = null)
-                Spacer(Modifier.width(6.dp))
-                Text("Новая папка")
-            }
-        }
-        Spacer(Modifier.height(6.dp))
-        AppCategoryFilterStrip(
-            selectedCategory = selectedCategory,
-            categoryCounts = categoryCounts,
-            onSelectCategory = { selectedCategory = it },
-            onAutoGroupFolders = onAutoGroupCategoryFolders
-        )
-        Spacer(Modifier.height(8.dp))
-        OutlinedTextField(
-            value = query,
-            onValueChange = { query = it },
-            placeholder = { Text("Поиск приложения...") },
-            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth().testTag("drawer_search_input")
-        )
-        Spacer(Modifier.height(10.dp))
-        LazyVerticalGrid(
-            columns = GridCells.Fixed(4),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            items(filtered, key = { it.packageName }) { app ->
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
-                    LauncherAppTile(
-                        app = app,
-                        iconShape = iconShape,
-                        minimalMode = false,
-                        onClick = { onLaunchApp(app.packageName) },
-                        onLongClick = { reassignTargetApp = app }
-                    )
-                    Text(
-                        text = app.category.shortBadge,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = parseHexColor(app.category.defaultColorHex, atelier.accent),
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier
-                            .clickable { reassignTargetApp = app }
-                            .padding(horizontal = 6.dp, vertical = 2.dp)
-                    )
-                }
-            }
-        }
-    }
-
-    reassignTargetApp?.let { target ->
-        ReassignAppCategoryDialog(
-            app = target,
-            onSelectCategory = { newCategory -> onReassignAppCategory(target, newCategory) },
-            onDismiss = { reassignTargetApp = null }
-        )
-    }
-}
-
-@Composable
-private fun QuickSettingsPanel(
-    profile: LauncherProfile,
-    metro: LocalCachedSettings,
-    isLocalPreview: Boolean,
-    undoCount: Int = 0,
-    onUndoCustomization: () -> Unit = {},
-    onToggleDarkMode: () -> Unit,
-    onToggleMinimalMode: () -> Unit,
-    onToggleGpuSaver: () -> Unit,
-    onSetAdaptiveRailEnabled: (Boolean) -> Unit = {},
-    onSetLetterpressEnabled: (Boolean) -> Unit = {},
-    onSetMonetTintEnabled: (Boolean) -> Unit = {},
-    onSetReachabilityEnabled: (Boolean) -> Unit = {},
-    onSetStampsOverlayEnabled: (Boolean) -> Unit = {},
-    onOpenStampEditor: () -> Unit = {},
-    onApplyMonetFromWallpaper: () -> Unit = {},
-    onSelectGrid: (Int) -> Unit,
-    onSelectTransition: (DesktopTransitionStyle) -> Unit,
-    onSetDesktopLayout: (DesktopLayoutMode) -> Unit,
-    onSetMetroTileStyle: (MetroTileStyle) -> Unit,
-    onSetIconShape: (IconShapeOption) -> Unit,
-    onSetIconTintMode: (IconTintMode) -> Unit,
-    onSetFocusProfileMode: (FocusProfileMode) -> Unit,
-    onLockWorkspace: () -> Unit,
-    onOpenLockScreens: () -> Unit,
-    onOpenHub: () -> Unit,
-    onOpenGuide: () -> Unit,
-    onOpenWinSettings: () -> Unit,
-    onAutoGroupCategoryFolders: () -> Unit = {},
-    onOpenShareApk: () -> Unit,
-    onSwitchToGoogleSignIn: () -> Unit,
-    onSignOut: () -> Unit
-) {
-    val atelier = LocalAtelierColors.current
-    val context = LocalContext.current
-    val currentFocusMode = FocusProfileMode.fromRaw(metro.focusProfileMode)
-    val smartResolution = remember(currentFocusMode, context) {
-        SmartProfileEvaluator.evaluate(currentFocusMode, context)
-    }
-    LazyColumn(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text("Быстрая панель V.nutryanka.oS", style = MaterialTheme.typography.headlineMedium, color = atelier.ink, modifier = Modifier.weight(1f))
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    if (undoCount > 0) {
-                        OutlinedButton(
-                            onClick = onUndoCustomization,
-                            modifier = Modifier.testTag("qs_undo_button")
-                        ) {
-                            Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text("Отмена ($undoCount)")
-                        }
-                    }
-                    OutlinedButton(
-                        onClick = onLockWorkspace,
-                        modifier = Modifier.testTag("qs_lock_overlay_button")
-                    ) {
-                        Icon(Icons.Default.Lock, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(4.dp))
-                        Text("Блок")
-                    }
-                }
-            }
-        }
-        item {
-            Text(
-                text = "Умный фокус (${smartResolution.activeBadge})",
-                style = MaterialTheme.typography.titleMedium,
-                color = atelier.ink
-            )
-            Spacer(Modifier.height(6.dp))
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(FocusProfileMode.entries) { mode ->
-                    FilterChip(
-                        selected = currentFocusMode == mode,
-                        onClick = { onSetFocusProfileMode(mode) },
-                        label = { Text(mode.label) },
-                        modifier = Modifier.testTag("qs_focus_${mode.name}")
-                    )
-                }
-            }
-        }
-        item {
-            Text("Макет рабочего стола", style = MaterialTheme.typography.titleMedium, color = atelier.ink)
-            Spacer(Modifier.height(6.dp))
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(DesktopLayoutMode.entries) { mode ->
-                    FilterChip(
-                        selected = metro.desktopLayout == mode.name,
-                        onClick = { onSetDesktopLayout(mode) },
-                        label = { Text(mode.label) },
-                        modifier = Modifier.testTag("qs_layout_${mode.name}")
-                    )
-                }
-            }
-        }
-        item {
-            Text("Стиль плиток Lumia", style = MaterialTheme.typography.titleMedium, color = atelier.ink)
-            Spacer(Modifier.height(6.dp))
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(MetroTileStyle.entries) { st ->
-                    FilterChip(
-                        selected = metro.tileStyle == st.name,
-                        onClick = { onSetMetroTileStyle(st) },
-                        label = { Text(st.label) }
-                    )
-                }
-            }
-        }
-        item {
-            Text("Форма и цвет иконок", style = MaterialTheme.typography.titleMedium, color = atelier.ink)
-            Spacer(Modifier.height(6.dp))
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(IconShapeOption.entries) { shape ->
-                    FilterChip(
-                        selected = profile.iconShape == shape.name,
-                        onClick = { onSetIconShape(shape) },
-                        label = { Text(shape.label) }
-                    )
-                }
-            }
-            Spacer(Modifier.height(6.dp))
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(IconTintMode.entries) { mode ->
-                    FilterChip(
-                        selected = metro.iconTintMode == mode.name,
-                        onClick = { onSetIconTintMode(mode) },
-                        label = { Text(mode.label) }
-                    )
-                }
-            }
-        }
-        item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.DarkMode, contentDescription = null, tint = atelier.accent)
-                    Spacer(Modifier.width(10.dp))
-                    Text("Тёмный режим", color = atelier.ink)
-                }
-                Switch(checked = profile.darkMode, onCheckedChange = { onToggleDarkMode() }, modifier = Modifier.testTag("qs_dark_switch"))
-            }
-        }
-        item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.VisibilityOff, contentDescription = null, tint = atelier.accent)
-                    Spacer(Modifier.width(10.dp))
-                    Column {
-                        Text("Режим минимализма", color = atelier.ink)
-                        Text("Скрыть системные подписи и рамки", style = MaterialTheme.typography.labelSmall, color = atelier.ink.copy(alpha = 0.65f))
-                    }
-                }
-                Switch(checked = profile.minimalMode, onCheckedChange = { onToggleMinimalMode() }, modifier = Modifier.testTag("qs_minimal_switch"))
-            }
-        }
-        item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.BatterySaver, contentDescription = null, tint = atelier.secondaryAccent)
-                    Spacer(Modifier.width(10.dp))
-                    Column {
-                        Text("Энергосбережение GPU", color = atelier.ink)
-                        Text("Отключает шейдеры, обои и эффекты", style = MaterialTheme.typography.labelSmall, color = atelier.ink.copy(alpha = 0.65f))
-                    }
-                }
-                Switch(checked = profile.gpuSaverMode, onCheckedChange = { onToggleGpuSaver() }, modifier = Modifier.testTag("qs_gpu_switch"))
-            }
-        }
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Гармоничные опции Ателье", style = MaterialTheme.typography.titleMedium, color = atelier.ink)
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                        Icon(Icons.Default.SwipeDown, contentDescription = null, tint = atelier.primary)
-                        Spacer(Modifier.width(10.dp))
-                        Text("Управление одной рукой", color = atelier.ink)
-                    }
-                    Switch(checked = metro.reachabilityEnabled, onCheckedChange = onSetReachabilityEnabled, modifier = Modifier.testTag("qs_reachability_switch"))
-                }
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                        Icon(Icons.Default.ViewSidebar, contentDescription = null, tint = atelier.accent)
-                        Spacer(Modifier.width(10.dp))
-                        Text("Боковая панель (Adaptive Rail)", color = atelier.ink)
-                    }
-                    Switch(checked = metro.adaptiveRailEnabled, onCheckedChange = onSetAdaptiveRailEnabled, modifier = Modifier.testTag("qs_rail_switch"))
-                }
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                        Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = atelier.accent)
-                        Spacer(Modifier.width(10.dp))
-                        Text("Тиснение бумаги Letterpress", color = atelier.ink)
-                    }
-                    Switch(checked = metro.letterpressEnabled, onCheckedChange = onSetLetterpressEnabled, modifier = Modifier.testTag("qs_letterpress_switch"))
-                }
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                        Icon(Icons.Default.Palette, contentDescription = null, tint = atelier.primary)
-                        Spacer(Modifier.width(10.dp))
-                        Text("Monet оттенок обоев", color = atelier.ink)
-                    }
-                    Switch(checked = metro.monetTintEnabled, onCheckedChange = onSetMonetTintEnabled, modifier = Modifier.testTag("qs_monet_switch"))
-                }
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                        Icon(Icons.Default.Verified, contentDescription = null, tint = atelier.secondaryAccent)
-                        Spacer(Modifier.width(10.dp))
-                        Text("Штампы мастерской на столе", color = atelier.ink)
-                    }
-                    Switch(checked = metro.stampsOverlayEnabled, onCheckedChange = onSetStampsOverlayEnabled, modifier = Modifier.testTag("qs_stamps_switch"))
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = onApplyMonetFromWallpaper, modifier = Modifier.weight(1f).testTag("qs_apply_monet_button")) {
-                        Text("Monet из обоев", maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                    OutlinedButton(onClick = onOpenStampEditor, modifier = Modifier.weight(1f).testTag("qs_edit_stamps_button")) {
-                        Text("Штампы...", maxLines = 1)
-                    }
-                }
-            }
-        }
-        item {
-            Text("5 сеток иконок", style = MaterialTheme.typography.titleMedium, color = atelier.ink)
-            Spacer(Modifier.height(6.dp))
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(GridCatalog.grids) { grid ->
-                    FilterChip(
-                        selected = profile.gridIndex == grid.index,
-                        onClick = { onSelectGrid(grid.index) },
-                        label = { Text(grid.title) }
-                    )
-                }
-            }
-        }
-        item {
-            Text("Анимация переходов между столами", style = MaterialTheme.typography.titleMedium, color = atelier.ink)
-            Spacer(Modifier.height(6.dp))
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(DesktopTransitionStyle.entries) { style ->
-                    FilterChip(
-                        selected = profile.transitionStyle == style.name,
-                        onClick = { onSelectTransition(style) },
-                        label = { Text(style.label) }
-                    )
-                }
-            }
-        }
-        item {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                MetroButtonTooltipBox(
-                    tooltipTitle = "Экраны блокировки",
-                    tooltipText = "Открывает выбор стиля часов, шрифта и печати на экране блокировки.",
-                    modifier = Modifier.weight(1f)
-                ) {
-                    OutlinedButton(onClick = onOpenLockScreens, modifier = Modifier.fillMaxWidth()) {
-                        Icon(Icons.Default.Lock, contentDescription = null)
-                        Spacer(Modifier.width(6.dp))
-                        Text("Блокировка")
-                    }
-                }
-                MetroButtonTooltipBox(
-                    tooltipTitle = "Хаб студии",
-                    tooltipText = "Переход к плиточному хабу кастомизации иконок, тем, сеток и обоев.",
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Button(onClick = onOpenHub, modifier = Modifier.fillMaxWidth()) {
-                        Icon(Icons.Default.Settings, contentDescription = null)
-                        Spacer(Modifier.width(6.dp))
-                        Text("Хаб студии")
-                    }
-                }
-            }
-            Spacer(Modifier.height(8.dp))
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedButton(
-                    onClick = onOpenWinSettings,
-                    modifier = Modifier.weight(1f).testTag("qs_win_settings_button")
-                ) {
-                    Text("Параметры Win", maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-                OutlinedButton(
-                    onClick = onOpenGuide,
-                    modifier = Modifier.weight(1f).testTag("qs_guide_button")
-                ) {
-                    Icon(Icons.Default.HelpOutline, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text("Гид", maxLines = 1)
-                }
-            }
-            Spacer(Modifier.height(8.dp))
-            OutlinedButton(
-                onClick = onAutoGroupCategoryFolders,
-                modifier = Modifier.fillMaxWidth().testTag("qs_auto_categorize_folders_button")
-            ) {
-                Icon(Icons.Default.Folder, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(6.dp))
-                Text("Авто-папки по категориям (Firestore)")
-            }
-            Spacer(Modifier.height(8.dp))
-            Button(
-                onClick = onOpenShareApk,
-                modifier = Modifier.fillMaxWidth().testTag("qs_share_friend_button")
-            ) {
-                Text("Понравилось приложение? Посоветуй другу! 😀")
-            }
-        }
-        item {
-            if (isLocalPreview) {
-                Button(
-                    onClick = onSwitchToGoogleSignIn,
-                    modifier = Modifier.fillMaxWidth().testTag("qs_google_signin_button")
-                ) {
-                    Text("Войти через Google (для облака и чата)")
-                }
-            } else {
-                TextButton(onClick = onSignOut, modifier = Modifier.fillMaxWidth()) {
-                    Icon(Icons.Default.Logout, contentDescription = null, tint = atelier.secondaryAccent)
-                    Spacer(Modifier.width(8.dp))
-                    Text("Выйти из аккаунта Google", color = atelier.secondaryAccent)
-                }
-            }
-            Spacer(Modifier.height(16.dp))
-        }
-    }
-}
-
-@Composable
-private fun FolderCreatorDialog(
-    installedApps: List<InstalledApp>,
-    existingFolders: List<LauncherFolder>,
-    lockedParentFolder: LauncherFolder?,
-    onDismiss: () -> Unit,
-    onSave: (name: String, colorHex: String, entries: List<String>, parentFolderId: String?, vaultLocked: Boolean) -> Unit
-) {
-    val atelier = LocalAtelierColors.current
-    var name by remember { mutableStateOf(if (lockedParentFolder != null) "Подпапка" else "Мастерская") }
-    var selectedColor by remember { mutableStateOf(ThemeCatalog.accentSwatches.first()) }
-    var chosenParentId by remember(lockedParentFolder) { mutableStateOf(lockedParentFolder?.id) }
-    var vaultLocked by remember { mutableStateOf(false) }
-    val selectedEntries = remember { mutableStateListOf<String>() }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = atelier.surface,
-        title = {
-            Text(
-                text = if (lockedParentFolder != null) "Новая папка внутри «${lockedParentFolder.name}»" else "Создать папку",
-                color = atelier.ink
-            )
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    label = { Text("Название папки") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth().testTag("folder_name_input")
-                )
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("Сейф-папка (ПИН / Биометрия)", style = MaterialTheme.typography.labelLarge, color = atelier.ink)
-                        Text("Требовать замок при открытии", style = MaterialTheme.typography.labelSmall, color = atelier.ink.copy(alpha = 0.65f))
-                    }
-                    Switch(
-                        checked = vaultLocked,
-                        onCheckedChange = { vaultLocked = it },
-                        modifier = Modifier.testTag("folder_vault_switch")
-                    )
-                }
-
-                if (lockedParentFolder == null && existingFolders.isNotEmpty()) {
-                    Text("Размещение (папка в папке):", style = MaterialTheme.typography.labelLarge, color = atelier.ink)
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        item {
-                            FilterChip(
-                                selected = chosenParentId == null,
-                                onClick = { chosenParentId = null },
-                                label = { Text("На рабочий стол") }
-                            )
-                        }
-                        items(existingFolders, key = { "parent_${it.id}" }) { parent ->
-                            FilterChip(
-                                selected = chosenParentId == parent.id,
-                                onClick = { chosenParentId = parent.id },
-                                label = { Text("Внутри «${parent.name}»") }
-                            )
-                        }
-                    }
-                }
-
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ThemeCatalog.accentSwatches.take(6).forEach { hex ->
-                        Box(
-                            modifier = Modifier
-                                .size(28.dp)
-                                .clip(CircleShape)
-                                .background(parseHexColor(hex))
-                                .border(
-                                    width = if (selectedColor == hex) 2.5.dp else 1.dp,
-                                    color = atelier.ink,
-                                    shape = CircleShape
-                                )
-                                .clickable { selectedColor = hex }
-                        )
-                    }
-                }
-
-                Text("Вложить приложения или папки:", style = MaterialTheme.typography.labelLarge, color = atelier.ink)
-                LazyColumn(modifier = Modifier.height(160.dp)) {
-                    val nestableFolders = existingFolders.filter { it.id != chosenParentId }
-                    items(nestableFolders, key = { "nest_${it.id}" }) { sub ->
-                        val ref = "$NESTED_FOLDER_PREFIX${sub.id}"
-                        val checked = ref in selectedEntries
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    if (checked) selectedEntries.remove(ref)
-                                    else selectedEntries.add(ref)
-                                }
-                                .padding(vertical = 7.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Default.Folder, contentDescription = null, tint = atelier.accent, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(6.dp))
-                                Text("Папка: ${sub.name}", color = atelier.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            }
-                            Text(if (checked) "✓" else "+", color = atelier.accent, fontWeight = FontWeight.Bold)
-                        }
-                    }
-                    items(installedApps.take(30), key = { it.packageName }) { app ->
-                        val checked = app.packageName in selectedEntries
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    if (checked) selectedEntries.remove(app.packageName)
-                                    else selectedEntries.add(app.packageName)
-                                }
-                                .padding(vertical = 8.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(app.label, color = atelier.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(if (checked) "✓" else "+", color = atelier.accent, fontWeight = FontWeight.Bold)
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    onSave(
-                        name.ifBlank { "Папка" },
-                        selectedColor,
-                        selectedEntries.toList(),
-                        chosenParentId,
-                        vaultLocked
-                    )
-                },
-                modifier = Modifier.testTag("confirm_create_folder")
-            ) {
-                Text("Создать")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Отмена") }
-        }
-    )
-}
-
-@Composable
-private fun VoiceControlSheet(
-    onExecuteCommand: (String) -> Unit
-) {
-    val atelier = LocalAtelierColors.current
-    val context = LocalContext.current
-    var commandText by remember { mutableStateOf("") }
-    var isListening by remember { mutableStateOf(false) }
-    var statusText by remember { mutableStateOf("Нажмите микрофон или введите команду") }
-
-    val speechRecognizer = remember {
-        if (SpeechRecognizer.isRecognitionAvailable(context)) {
-            SpeechRecognizer.createSpeechRecognizer(context)
-        } else null
-    }
-
-    DisposableEffect(Unit) {
-        onDispose {
-            speechRecognizer?.destroy()
-        }
-    }
-
-    fun startListening() {
-        val sr = speechRecognizer ?: run {
-            statusText = "Распознавание речи недоступно — используйте быстрые команды ниже"
-            return
-        }
-        sr.setRecognitionListener(object : RecognitionListener {
-            override fun onReadyForSpeech(params: Bundle?) { isListening = true; statusText = "Слушаю..." }
-            override fun onBeginningOfSpeech() {}
-            override fun onRmsChanged(rmsdB: Float) {}
-            override fun onBufferReceived(buffer: ByteArray?) {}
-            override fun onEndOfSpeech() { isListening = false }
-            override fun onError(error: Int) { isListening = false; statusText = "Повторите или введите текстом" }
-            override fun onResults(results: Bundle?) {
-                isListening = false
-                val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
-                if (text.isNotBlank()) {
-                    commandText = text
-                    onExecuteCommand(text)
-                }
-            }
-            override fun onPartialResults(partialResults: Bundle?) {}
-            override fun onEvent(eventType: Int, params: Bundle?) {}
-        })
-        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ru-RU")
-        }
-        sr.startListening(intent)
-    }
-
-    val permissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        if (granted) startListening() else statusText = "Доступ к микрофону отклонён"
-    }
-
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Text("Голосовое управление", style = MaterialTheme.typography.headlineMedium, color = atelier.ink)
-        Text(statusText, style = MaterialTheme.typography.bodyMedium, color = atelier.ink.copy(alpha = 0.7f))
-
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Button(
-                onClick = {
-                    val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
-                    if (granted) startListening() else permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
-                },
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = if (isListening) atelier.secondaryAccent else atelier.accent
-                ),
-                modifier = Modifier.height(52.dp).testTag("voice_mic_trigger")
-            ) {
-                Icon(Icons.Default.Mic, contentDescription = "Слушать")
-                Spacer(Modifier.width(6.dp))
-                Text(if (isListening) "Слушаю..." else "Говорить")
-            }
-
-            OutlinedTextField(
-                value = commandText,
-                onValueChange = { commandText = it },
-                placeholder = { Text("Команда...") },
-                singleLine = true,
-                modifier = Modifier.weight(1f)
-            )
-        }
-
-        if (commandText.isNotBlank()) {
-            Button(
-                onClick = { onExecuteCommand(commandText) },
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text("Выполнить команду")
-            }
-        }
-
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            val presets = listOf(
-                "Открой фоторедактор",
-                "Включи тёмную тему",
-                "Режим минимализма",
-                "Энергосбережение GPU",
-                "Экраны блокировки",
-                "Облачный чат"
-            )
-            items(presets) { preset ->
-                FilterChip(
-                    selected = false,
-                    onClick = { onExecuteCommand(preset) },
-                    label = { Text(preset) }
-                )
-            }
-        }
-        Spacer(Modifier.height(14.dp))
     }
 }
 

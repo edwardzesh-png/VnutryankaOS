@@ -75,9 +75,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -102,9 +105,11 @@ import com.example.data.model.HapticProfile
 import com.example.data.model.IconShapeOption
 import com.example.data.model.LauncherProfile
 import com.example.data.model.StudioDestination
+import com.example.data.model.TaskbarAlignment
 import com.example.data.model.ThemeCatalog
 import com.example.data.model.UiState
 import com.example.data.model.parseHexColor
+import kotlin.math.roundToInt
 import androidx.compose.runtime.DisposableEffect
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -157,6 +162,11 @@ fun WinSettingsScreen(
     onSetTaskbarColorHex: (String) -> Unit,
     onSetHideTaskbarIcons: (Boolean) -> Unit,
     onSetEnableStartMenu: (Boolean) -> Unit,
+    onSetTaskbarAlignment: (TaskbarAlignment) -> Unit = {},
+    onSetTaskbarAcrylicEnabled: (Boolean) -> Unit = {},
+    onSetTaskbarOpacity: (Float) -> Unit = {},
+    onSetTaskbarCompact: (Boolean) -> Unit = {},
+    onSetTaskbarShowLabels: (Boolean) -> Unit = {},
     onSetMotionEffectEnabled: (Boolean) -> Unit,
     onSetLiveTileFlipEnabled: (Boolean) -> Unit = {},
     onSetParallaxEnabled: (Boolean) -> Unit = {},
@@ -186,7 +196,14 @@ fun WinSettingsScreen(
         backupLayout: Boolean?,
         backupFolders: Boolean?,
         wifiOnly: Boolean?
-    ) -> Unit = { _, _, _, _, _ -> }
+    ) -> Unit = { _, _, _, _, _ -> },
+    particleConfig: com.example.ui.wallpaper.ParticleWallpaperConfig = metro.toParticleWallpaperConfig(),
+    hasCustomPhotoWallpaper: Boolean = false,
+    onSelectParticlePreset: (com.example.ui.wallpaper.ParticleWallpaperPreset) -> Unit = {},
+    onPreviewParticleConfig: (com.example.ui.wallpaper.ParticleWallpaperConfig) -> Unit = {},
+    onCommitParticleConfig: (com.example.ui.wallpaper.ParticleWallpaperConfig) -> Unit = {},
+    onResetParticleConfig: () -> Unit = {},
+    onClearCustomPhotoWallpaper: () -> Unit = {}
 ) {
     val atelier = LocalAtelierColors.current
     val isDark = atelier.isDark
@@ -538,6 +555,91 @@ fun WinSettingsScreen(
                                     )
                                 }
                                 item {
+                                    var taskbarOpacityDraft by remember(metro.taskbarOpacity) {
+                                        mutableFloatStateOf(metro.taskbarOpacity.coerceIn(0.20f, 0.95f))
+                                    }
+                                    val activeAlign = TaskbarAlignment.fromRaw(metro.taskbarAlignment)
+                                    LiquidGlassSurface(
+                                        tier = LiquidGlassTier.CARD,
+                                        shape = RoundedCornerShape(18.dp),
+                                        isDark = isDark,
+                                        accentColor = glassAccent,
+                                        modifier = Modifier.fillMaxWidth().testTag("win_setting_acrylic_taskbar_card"),
+                                        contentPadding = PaddingValues(14.dp)
+                                    ) {
+                                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                                Icon(Icons.Default.Tune, contentDescription = null, tint = glassAccent)
+                                                Text("Акриловая панель задач (Win11 / WinPhone)", style = MaterialTheme.typography.titleSmall, color = atelier.ink)
+                                            }
+                                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                TaskbarAlignment.entries.forEach { align ->
+                                                    LiquidGlassChip(
+                                                        label = align.label,
+                                                        selected = activeAlign == align,
+                                                        onClick = { onSetTaskbarAlignment(align) },
+                                                        isDark = isDark,
+                                                        accentColor = glassAccent,
+                                                        modifier = Modifier.heightIn(min = 48.dp).testTag("win_setting_taskbar_align_${align.name.lowercase()}")
+                                                    )
+                                                }
+                                            }
+                                            Column {
+                                                Row(
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    horizontalArrangement = Arrangement.SpaceBetween
+                                                ) {
+                                                    Text("Плотность панели", style = MaterialTheme.typography.labelLarge, color = atelier.ink)
+                                                    Text(
+                                                        "${(taskbarOpacityDraft * 100f).roundToInt()}%",
+                                                        style = MaterialTheme.typography.labelLarge,
+                                                        color = glassAccent,
+                                                        fontWeight = FontWeight.Bold
+                                                    )
+                                                }
+                                                Slider(
+                                                    value = taskbarOpacityDraft,
+                                                    onValueChange = { taskbarOpacityDraft = it },
+                                                    onValueChangeFinished = { onSetTaskbarOpacity(taskbarOpacityDraft) },
+                                                    valueRange = 0.20f..0.95f,
+                                                    colors = SliderDefaults.colors(thumbColor = glassAccent, activeTrackColor = glassAccent),
+                                                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("win_setting_taskbar_opacity_slider")
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                                item {
+                                    WinSettingSwitchCard(
+                                        icon = Icons.Default.AutoAwesome,
+                                        title = "Акриловое стекло на панели задач",
+                                        subtitle = "Полупрозрачный градиент и верхний световой блик",
+                                        checked = metro.taskbarAcrylicEnabled,
+                                        tag = "win_setting_taskbar_acrylic",
+                                        onCheckedChange = onSetTaskbarAcrylicEnabled
+                                    )
+                                }
+                                item {
+                                    WinSettingSwitchCard(
+                                        icon = Icons.Default.Apps,
+                                        title = "Компактная панель задач",
+                                        subtitle = "Уменьшает высоту панели задач (54 dp вместо 60–66 dp)",
+                                        checked = metro.taskbarCompact,
+                                        tag = "win_setting_taskbar_compact",
+                                        onCheckedChange = onSetTaskbarCompact
+                                    )
+                                }
+                                item {
+                                    WinSettingSwitchCard(
+                                        icon = Icons.Default.Tune,
+                                        title = "Подписи значков панели задач",
+                                        subtitle = "Показывать короткие имена под кнопками в обычной высоте",
+                                        checked = metro.taskbarShowLabels,
+                                        tag = "win_setting_taskbar_labels",
+                                        onCheckedChange = onSetTaskbarShowLabels
+                                    )
+                                }
+                                item {
                                     WinSettingSwitchCard(
                                         icon = Icons.Default.AutoAwesome,
                                         title = "Включить эффект движения",
@@ -565,6 +667,18 @@ fun WinSettingsScreen(
                                         checked = metro.parallaxEnabled,
                                         tag = "win_setting_parallax",
                                         onCheckedChange = onSetParallaxEnabled
+                                    )
+                                }
+                                item {
+                                    com.example.ui.wallpaper.ParticleWallpaperSettingsCard(
+                                        config = particleConfig,
+                                        gpuSaverMode = profile.gpuSaverMode,
+                                        hasCustomPhotoWallpaper = hasCustomPhotoWallpaper,
+                                        onSelectPreset = onSelectParticlePreset,
+                                        onPreviewConfig = onPreviewParticleConfig,
+                                        onCommitConfig = onCommitParticleConfig,
+                                        onResetConfig = onResetParticleConfig,
+                                        onClearCustomPhoto = onClearCustomPhotoWallpaper
                                     )
                                 }
                                 item {
@@ -702,7 +816,7 @@ fun WinSettingsScreen(
                                                 Column {
                                                     Text("ПИН-код защиты", style = MaterialTheme.typography.titleSmall, color = atelier.ink)
                                                     Text(
-                                                        text = if (metro.customPinCode == "1111") "Сейчас: стартовый 1111" else "Сейчас: установлен личный 4-значный ПИН",
+                                                        text = if (com.example.util.PinSecurityManager.isDefaultPin(metro.customPinCode)) "Сейчас: стартовый 1111" else "Сейчас: установлен личный 4-значный ПИН",
                                                         style = MaterialTheme.typography.labelSmall,
                                                         color = atelier.ink.copy(alpha = 0.7f)
                                                     )

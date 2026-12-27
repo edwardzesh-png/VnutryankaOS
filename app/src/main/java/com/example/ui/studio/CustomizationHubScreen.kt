@@ -129,7 +129,14 @@ fun CustomizationHubScreen(
     onToggleDarkMode: () -> Unit = {},
     onSelectStudioStyle: (StudioStyleId) -> Unit = {},
     onSelectChromePalette: (String) -> Unit = {},
-    onResetStudioDesign2: () -> Unit = {}
+    onResetStudioDesign2: () -> Unit = {},
+    particleConfig: com.example.ui.wallpaper.ParticleWallpaperConfig = metro.toParticleWallpaperConfig(),
+    hasCustomPhotoWallpaper: Boolean = false,
+    onSelectParticlePreset: (com.example.ui.wallpaper.ParticleWallpaperPreset) -> Unit = {},
+    onPreviewParticleConfig: (com.example.ui.wallpaper.ParticleWallpaperConfig) -> Unit = {},
+    onCommitParticleConfig: (com.example.ui.wallpaper.ParticleWallpaperConfig) -> Unit = {},
+    onResetParticleConfig: () -> Unit = {},
+    onClearCustomPhotoWallpaper: () -> Unit = {}
 ) {
     val atelier = LocalAtelierColors.current
     val corner = metro.tileCornerDp.dp
@@ -657,12 +664,16 @@ fun CustomizationHubScreen(
                                     LiveWallpaperCanvas(
                                         wallpaperStyle = profile.wallpaperStyle,
                                         customWallpaperPath = null,
-                                        gpuSaverMode = true
+                                        gpuSaverMode = true,
+                                        particleConfig = particleConfig
                                     )
                                 }
                                 Column {
                                     Text("обои стола", style = MaterialTheme.typography.titleSmall, color = fg, fontWeight = FontWeight.Bold)
-                                    Text(activeWallpaperTitle, style = MaterialTheme.typography.labelSmall, color = atelier.accent, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    val subtitle = if (particleConfig.preset.isLive) {
+                                        "✦ ${particleConfig.preset.title} · $activeWallpaperTitle"
+                                    } else activeWallpaperTitle
+                                    Text(subtitle, style = MaterialTheme.typography.labelSmall, color = atelier.accent, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                             }
                         }
@@ -1192,7 +1203,14 @@ fun CustomizationHubScreen(
                     activeSheetTopic = null
                     onNavigate(StudioDestination.PHOTO_EDITOR)
                 },
-                onDismiss = { activeSheetTopic = null }
+                onDismiss = { activeSheetTopic = null },
+                particleConfig = particleConfig,
+                hasCustomPhotoWallpaper = hasCustomPhotoWallpaper,
+                onSelectParticlePreset = onSelectParticlePreset,
+                onPreviewParticleConfig = onPreviewParticleConfig,
+                onCommitParticleConfig = onCommitParticleConfig,
+                onResetParticleConfig = onResetParticleConfig,
+                onClearCustomPhotoWallpaper = onClearCustomPhotoWallpaper
             )
         }
     }
